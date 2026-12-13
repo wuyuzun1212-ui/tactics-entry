@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SHOVE THE SHELTER — cover you can push</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: #2e2418;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+    font-family: Georgia, 'Times New Roman', serif;
+  }
+  #game {
+    width: min(100vw, calc(100vh * 16 / 9));
+    height: min(100vh, calc(100vw * 9 / 16));
+    display: block;
+    box-shadow: 0 0 60px rgba(0,0,0,0.55);
+  }
+</style>
+</head>
+<body>
+<canvas id="game" width="1280" height="720"></canvas>
+<script src="src/data.js"></script>
+<script src="src/state.js"></script>
+<script src="src/rules.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/ai.js"></script>
+<script src="src/render.js"></script>
+<script src="src/ui.js"></script>
+<script src="src/input.js"></script>
+<script src="src/boot.js"></script>
+</body>
+</html>
