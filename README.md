@@ -81,7 +81,7 @@ Source is split into one-job modules under `game/src/`:
 | `rules.js` | BFS movement, supercover line-of-sight, shove simulation, damage, enemy-intent simulation, bolt-lane/cover-shadow zones, exposure forecast |
 | `audio.js` | Synthesized WebAudio sound effects |
 | `ai.js` | Enemy phase execution (recomputes the telegraphed plan), damage, win/lose settlement |
-| `render.js` | Board, tiles, water, roofs, stone blocks, figures, intent arrows, previews |
+| `render.js` | Board, tiles, water, roofs, stone blocks, figures, intent arrows, previews, settlement strike line (the bolt drawn to the body it found, HP arithmetic overhead) |
 | `ui.js` | Title bar, turn-order rail, unit card, forecast box, buttons, settlement panel |
 | `compare.js` | Courtyard-1 PUSH vs HOLD settlement: A* route solver over the real rules + same-crop comparison boards |
 | `input.js` | Mouse/keyboard, selection, move/attack/shove/wait, undo, hover preview |
