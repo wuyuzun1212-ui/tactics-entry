@@ -89,7 +89,7 @@ function doAttack(sel, target) {
   sel.lx = Math.sign(target.x - sel.x); sel.ly = Math.sign(target.y - sel.y);
   sel.lunge = 1;
   if (sel.range > 1) SFX.shoot(); else SFX.hit();
-  applyDamage(target, dmg, sel.name + ' struck');
+  applyDamage(target, dmg, sel.name + ' struck', sel);
   pushLog(sel.name + ' hits ' + TYPES[target.type].label + ' for ' + dmg +
     (sel.type === 'thrower' && target.pinned ? ' (pinned prey +2).' : '.'));
   afterAction(sel);

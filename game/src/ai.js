@@ -5,10 +5,24 @@
 
 const wait = ms => new Promise(r => setTimeout(r, window.__fast ? Math.min(ms, 40) : ms));
 
-function applyDamage(target, dmg, label) {
+function applyDamage(target, dmg, label, source) {
+  const before = target.hp;
   target.hp -= dmg;
   target.flash = 1;
-  addFloat(target.x, target.y, '−' + dmg, target.side === 'player' ? RUST : '#a86e0e', dmg >= 4);
+  // A ranged hit settles in the open: the bolt's line stays drawn from the
+  // shooter to the body it found, with the HP it took off written over the
+  // target's head (12 → 8 / −4) — the forecast, redeemed. Melee and crush
+  // keep the plain damage float; the lunge and the stone already tell it.
+  if (source && source.range > 1 && source !== target) {
+    G.strike = {
+      x1: source.x, y1: source.y, x2: target.x, y2: target.y,
+      targetId: target.id, targetName: target.name,
+      sourceLabel: TYPES[source.type].label,
+      before, after: Math.max(0, target.hp), dmg, t: 0,
+    };
+  } else {
+    addFloat(target.x, target.y, '−' + dmg, target.side === 'player' ? RUST : '#a86e0e', dmg >= 4);
+  }
   burst(target.x, target.y, target.side === 'player' ? '#d9573b' : '#d9a521', 12);
   if (target.hp <= 0 && target.alive) {
     target.alive = false;
@@ -96,7 +110,7 @@ async function runEnemyPhase() {
         e.lx = Math.sign(t.x - e.x); e.ly = Math.sign(t.y - e.y); e.lunge = 1;
         if (e.range > 1) SFX.shoot(); else SFX.hit();
         await wait(220);
-        applyDamage(t, plan.dmg, TYPES[e.type].label + ' hit ' + t.name);
+        applyDamage(t, plan.dmg, TYPES[e.type].label + ' hit ' + t.name, e);
         SFX.hurt();
         pushLog(TYPES[e.type].label + ' hits ' + t.name + ' for ' + plan.dmg + '.');
         await wait(480);

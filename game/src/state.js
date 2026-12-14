@@ -5,7 +5,7 @@ const G = {
   mapIdx: 0, turn: 1, phase: 'player', // player | enemy | over
   units: [], blocks: [], walls: new Set(), water: new Set(),
   selectedId: null, hover: { x: -1, y: -1 }, cursor: { x: 3, y: 4 },
-  intents: {}, log: [], floats: [], particles: [], banner: null,
+  intents: {}, log: [], floats: [], particles: [], banner: null, strike: null,
   undo: null, busy: false, result: null, unlocked: 1, stars: {},
   shake: 0, time: 0, hoverBtn: null,
 };
@@ -55,7 +55,7 @@ function loadMap(idx) {
   ];
   G.selectedId = G.units[0].id;
   G.cursor = { x: G.units[0].x, y: G.units[0].y };
-  G.undo = null; G.floats = []; G.particles = []; G.busy = false;
+  G.undo = null; G.floats = []; G.particles = []; G.busy = false; G.strike = null;
   G.stats = { shoves: 0, crushes: 0, pins: 0 };
   G.log = [m.brief || (m.name + ' — clear the courtyard. Enemy intent is always shown.')];
   refreshIntents();

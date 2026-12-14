@@ -58,7 +58,7 @@ window.__game = {
             ? 'hit ' + (byId(G.units, p.targetId) || {}).name + ' -' + p.dmg
             : p.kind];
       })),
-      result: G.result, stats: G.stats, log: [...G.log],
+      result: G.result, stats: G.stats, log: [...G.log], strike: G.strike,
     };
   },
 };

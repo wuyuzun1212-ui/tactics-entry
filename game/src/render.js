@@ -376,6 +376,19 @@ function drawExitPill(c) {
 // Short result labels pinned to the tiles they describe (rescue map + shove
 // preview): "SAFE IN SHADOW" / "PIP CAN CROSS ✓" / "MARA EXPOSED −4".
 function drawDecisionLabels(c) {
+  // While the raiders act, keep only the safe-in-shadow labels: who the
+  // cover is holding is half the settlement, and the strike line (below)
+  // already names who it is not.
+  if (G.phase === 'enemy') {
+    if (!G.exits || !G.exits.length) return;
+    for (const u of G.units.filter(u => u.alive && u.side === 'player')) {
+      if (G.shadow && G.shadow.has(key(u.x, u.y))) {
+        pill(c, tileCX(u.x), tileCY(u.y) + 66, u.name.toUpperCase() + ' SAFE IN SHADOW',
+          '#0f7a5c', '#eafff8', 13);
+      }
+    }
+    return;
+  }
   if (G.phase !== 'player') return;
   const preview = typeof currentPreview === 'function' ? currentPreview() : null;
   if (preview && preview.kind === 'shove') {
@@ -622,6 +635,41 @@ function drawHighlights(c) {
   }
 }
 
+// The settlement instant: one solid red line from the shooter to the body
+// the bolt found, impact ring where it lands, and the HP arithmetic over
+// the target's head. Set by applyDamage from the real hit — never posed.
+function drawStrike(c, dt) {
+  const s = G.strike;
+  if (!s) return;
+  s.t += dt;
+  if (s.t > 1.5) { G.strike = null; return; }
+  const alpha = s.t < 0.95 ? 1 : Math.max(0, 1 - (s.t - 0.95) / 0.55);
+  const x1 = tileCX(s.x1), y1 = tileCY(s.y1) - 16;
+  const x2 = tileCX(s.x2), y2 = tileCY(s.y2) - 14;
+  c.save();
+  c.globalAlpha = alpha;
+  c.lineCap = 'round';
+  c.strokeStyle = 'rgba(217,43,28,0.32)'; c.lineWidth = 10;
+  c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+  c.strokeStyle = '#d92b1c'; c.lineWidth = 4.2;
+  c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+  // impact ring + ticks where the bolt lands
+  const r = 13 + Math.min(1, s.t * 5) * 7;
+  c.strokeStyle = '#d92b1c'; c.lineWidth = 3.4;
+  c.beginPath(); c.arc(x2, y2, r, 0, Math.PI * 2); c.stroke();
+  c.lineWidth = 3;
+  for (let i = 0; i < 6; i++) {
+    const a = i * Math.PI / 3 + 0.4;
+    c.beginPath();
+    c.moveTo(x2 + Math.cos(a) * (r + 3), y2 + Math.sin(a) * (r + 3));
+    c.lineTo(x2 + Math.cos(a) * (r + 11), y2 + Math.sin(a) * (r + 11));
+    c.stroke();
+  }
+  pill(c, x2, tileCY(s.y2) - 62,
+    s.before + ' → ' + s.after + ' / −' + s.dmg, RUST, '#fff3d6', 17);
+  c.restore();
+}
+
 function drawFloats(c, dt) {
   for (const f of G.floats) {
     f.t += dt;
@@ -671,6 +719,7 @@ function drawScene(c, dt) {
   drawShovePreview(c);
   drawDecisionLabels(c);
   drawExitPill(c);
+  drawStrike(c, dt);
   drawFloats(c, dt);
   c.restore();
   drawPanel(c);

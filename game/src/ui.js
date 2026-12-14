@@ -128,7 +128,8 @@ function drawPanel(c) {
   c.strokeStyle = MUSTARD; c.lineWidth = 2; c.stroke();
   c.fillStyle = MUSTARD; c.font = '800 13px Verdana, sans-serif';
   c.textAlign = 'left';
-  c.fillText('FORECAST — READ THE TRADEOFF', ix + 14, y + 20);
+  c.fillText(G.phase === 'enemy' && G.strike
+    ? 'SETTLEMENT — AS PROMISED' : 'FORECAST — READ THE TRADEOFF', ix + 14, y + 20);
   drawForecast(c, ix + 14, y + 42, iw - 28);
   y += 170;
 
@@ -170,8 +171,20 @@ function drawForecast(c, x, y, maxW) {
     ly += wrapText(c, text, x, ly, maxW, (size || 15) + 5, 3) * ((size || 15) + 5);
   };
   if (G.phase === 'enemy') {
-    line('The raiders act exactly as their arrows promised.', '#f6ead2', 15);
-    line('Cover blocks bolts. Pinned raiders cannot move.', '#c9b995', 13);
+    const s = G.strike;
+    if (s) {
+      line(s.sourceLabel + ' hits ' + s.targetName + ': ' +
+        s.before + ' → ' + s.after + ' HP (−' + s.dmg + ').', '#ff9a7a', 16, true);
+      const safe = G.units.find(u => u.alive && u.side === 'player' &&
+        u.id !== s.targetId && G.shadow && G.shadow.has(key(u.x, u.y)));
+      if (safe) {
+        line(safe.name + ' stands in the new shadow — safe.', '#7fe3f2', 14, true);
+      }
+      line('Exactly as the arrows promised. The price is paid.', '#c9b995', 13);
+    } else {
+      line('The raiders act exactly as their arrows promised.', '#f6ead2', 15);
+      line('Cover blocks bolts. Pinned raiders cannot move.', '#c9b995', 13);
+    }
     return;
   }
   if (preview && preview.kind === 'shove' && sel) {
