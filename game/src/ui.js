@@ -305,6 +305,10 @@ function drawBanner(c) {
 function drawResult(c) {
   const r = G.result;
   if (!r) return;
+  // Courtyard 1 win: the settlement is the decision itself — PUSH vs HOLD
+  // on the same cropped board (compare.js), not a star rating.
+  if (r.rescue && r.win && G.mapIdx === 0 &&
+      typeof drawCompareResult === 'function' && drawCompareResult(c)) return;
   c.fillStyle = 'rgba(46,36,24,0.32)';
   c.fillRect(0, 0, W, H);
   const x = 786, y = 150, w = 464, h = 420; // over the side panel: board stays visible
