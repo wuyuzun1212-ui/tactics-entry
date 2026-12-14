@@ -64,7 +64,7 @@ function loadMap(idx) {
 function loadSave() {
   try {
     const s = JSON.parse(localStorage.getItem('shove-the-shelter') || '{}');
-    G.unlocked = Math.min(3, Math.max(1, s.unlocked || 1));
+    G.unlocked = Math.min(MAPS.length, Math.max(1, s.unlocked || 1));
     G.stars = s.stars || {};
   } catch (e) { /* private mode: play without persistence */ }
 }

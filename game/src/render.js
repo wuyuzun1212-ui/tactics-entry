@@ -24,12 +24,30 @@ function rr(c, x, y, w, h, r) {
 }
 function pill(c, cx, cy, text, bg, fg, size) {
   c.font = '700 ' + (size || 13) + 'px Verdana, sans-serif';
-  const w = c.measureText(text).width + 16;
-  c.fillStyle = bg; rr(c, cx - w / 2, cy - 11, w, 22, 11); c.fill();
+  const w = c.measureText(text).width + 18;
+  const h = Math.max(22, (size || 13) + 13);
+  c.fillStyle = bg; rr(c, cx - w / 2, cy - h / 2, w, h, h / 2); c.fill();
   c.strokeStyle = 'rgba(46,36,24,0.55)'; c.lineWidth = 1.2; c.stroke();
   c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle';
   c.fillText(text, cx, cy + 0.5);
   return w;
+}
+// Board labels (intent / crush / exposed) share one registry per frame so
+// stacked raiders never print their pills on top of each other: a label
+// that would collide steps up one row until it is clear.
+let PILL_RECTS = [];
+function pillAvoid(c, cx, cy, text, bg, fg, size) {
+  c.font = '700 ' + (size || 13) + 'px Verdana, sans-serif';
+  const w = c.measureText(text).width + 18;
+  const h = Math.max(22, (size || 13) + 13);
+  cx = Math.max(16 + w / 2, Math.min(776 - w / 2, cx));
+  let y = cy, guard = 0;
+  while (guard++ < 6 && PILL_RECTS.some(r =>
+      Math.abs(r.cx - cx) < (r.w + w) / 2 + 4 && Math.abs(r.cy - y) < (r.h + h) / 2 + 3)) {
+    y -= h + 5;
+  }
+  PILL_RECTS.push({ cx, cy: y, w, h });
+  return pill(c, cx, y, text, bg, fg, size);
 }
 
 function drawBoard(c) {
@@ -44,9 +62,9 @@ function drawBoard(c) {
     const px = BX + x * TILE, py = BY + y * TILE;
     const h = hash2(x, y);
     if (G.water.has(key(x, y))) {
-      c.fillStyle = h > 0.5 ? '#1b8a7d' : '#17806f';
+      c.fillStyle = h > 0.5 ? '#0e9484' : '#0a7f73';
       c.fillRect(px, py, TILE, TILE);
-      c.strokeStyle = 'rgba(230,250,244,0.75)'; c.lineWidth = 2.4;
+      c.strokeStyle = 'rgba(235,245,240,0.5)'; c.lineWidth = 2.4;
       for (let i = 0; i < 2; i++) {
         const wy = py + 22 + i * 28 + (h * 8 - 4);
         c.beginPath();
@@ -93,44 +111,75 @@ function drawBoard(c) {
   }
 }
 
-function drawBlock(c, b, ghost, hot) {
+function drawBlock(c, b, ghost, hot, dir) {
   const cx = tileCX(b.px !== undefined ? b.px : b.x);
-  const cy = tileCY(b.py !== undefined ? b.py : b.y);
-  const s = 56;
+  const groundY = tileCY(b.py !== undefined ? b.py : b.y);
+  const cy = groundY - (hot ? 9 : 0); // a shovable block lifts off its shadow
+  const s = 62;
   c.save();
-  if (ghost) c.globalAlpha = 0.45;
-  c.fillStyle = 'rgba(90,60,30,0.35)';
-  c.beginPath(); c.ellipse(cx, cy + 26, 30, 9, 0, 0, Math.PI * 2); c.fill();
-  // front face
-  c.fillStyle = hot ? '#d8c49a' : '#b3a284';
+  if (ghost) c.globalAlpha = 0.5;
+  // ground shadow: darker and offset while the block is lifted
+  c.fillStyle = hot ? 'rgba(60,40,18,0.5)' : 'rgba(90,60,30,0.38)';
+  c.beginPath();
+  c.ellipse(cx + (hot ? 5 : 0), groundY + 28, hot ? 37 : 32, 10, 0, 0, Math.PI * 2);
+  c.fill();
+  // front face — gold rim outside ink: the pushable stone is the loudest
+  // object on the board at thumbnail size, before any label is read.
+  c.fillStyle = hot ? '#ecd9ac' : '#c9b78f';
+  rr(c, cx - s / 2 - 3, cy - s / 2 + 9, s + 6, s - 6, 8);
+  c.strokeStyle = '#e8b93c'; c.lineWidth = 5; c.stroke();
   rr(c, cx - s / 2, cy - s / 2 + 12, s, s - 12, 6); c.fill();
-  c.strokeStyle = '#6f6046'; c.lineWidth = 2.4; c.stroke();
+  c.strokeStyle = INK; c.lineWidth = hot ? 5.5 : 4.6; c.stroke();
+  // stone grain: deterministic speckles + one crack, seeded by tile so the
+  // block does not shimmer between frames.
+  {
+    const bx0 = b.x || 0, by0 = b.y || 0;
+    c.fillStyle = 'rgba(110,86,52,0.55)';
+    for (let i = 0; i < 9; i++) {
+      const hx = hash2(bx0 * 7 + i, by0 * 13 + i * 3);
+      const hy = hash2(bx0 * 11 + i * 5, by0 * 7 + i);
+      c.beginPath();
+      c.arc(cx - s / 2 + 7 + hx * (s - 14), cy - s / 2 + 18 + hy * (s - 26),
+        1.4 + hx * 1.8, 0, Math.PI * 2);
+      c.fill();
+    }
+    c.strokeStyle = 'rgba(90,66,38,0.6)'; c.lineWidth = 1.8;
+    c.beginPath();
+    c.moveTo(cx - s / 2 + 8, cy + s / 2 - 6);
+    c.lineTo(cx - s / 2 + 20, cy + 8); c.lineTo(cx - s / 2 + 15, cy - 4);
+    c.stroke();
+  }
   // top face
-  c.fillStyle = hot ? '#f0dfb4' : '#d9c9a3';
+  c.fillStyle = hot ? '#fff3d0' : '#e2d0a4';
   c.beginPath();
   c.moveTo(cx - s / 2, cy - s / 2 + 12); c.lineTo(cx - s / 2 + 10, cy - s / 2);
   c.lineTo(cx + s / 2 + 2, cy - s / 2); c.lineTo(cx + s / 2, cy - s / 2 + 12);
-  c.closePath(); c.fill(); c.stroke();
-  // carved push chevrons
-  c.strokeStyle = hot ? '#a86e0e' : 'rgba(111,96,70,0.85)';
-  c.lineWidth = 4; c.lineCap = 'round';
-  for (const off of [-13, 2]) {
+  c.closePath(); c.fill();
+  c.strokeStyle = '#e8b93c'; c.lineWidth = 3.4; c.stroke();
+  c.strokeStyle = INK; c.lineWidth = 2.2; c.stroke();
+  // Big filled push chevrons, ink on pale stone: the loudest mark on the
+  // board. When a shove is previewed they point the way the block will go.
+  const ang = dir ? Math.atan2(dir.y, dir.x) : 0;
+  c.save();
+  c.translate(cx, cy + 9); c.rotate(ang);
+  for (const off of [-15, 5]) {
     c.beginPath();
-    c.moveTo(cx + off - 4, cy - 2); c.lineTo(cx + off + 7, cy + 9);
-    c.lineTo(cx + off - 4, cy + 20); c.stroke();
+    c.moveTo(off - 7, -17); c.lineTo(off + 11, 0); c.lineTo(off - 7, 17);
+    c.lineTo(off - 7, 6); c.lineTo(off + 1, 0); c.lineTo(off - 7, -6);
+    c.closePath();
+    c.fillStyle = INK; c.fill();
+    c.strokeStyle = 'rgba(255,248,234,0.9)'; c.lineWidth = 1.8; c.stroke();
   }
-  // crack
-  c.strokeStyle = 'rgba(90,75,50,0.6)'; c.lineWidth = 1.6;
-  c.beginPath();
-  c.moveTo(cx - 20, cy - 14); c.lineTo(cx - 13, cy - 2); c.lineTo(cx - 19, cy + 8);
-  c.stroke();
+  c.restore();
   if (hot) {
-    c.strokeStyle = MUSTARD; c.lineWidth = 3.4;
-    rr(c, cx - s / 2 - 4, cy - s / 2 - 4, s + 10, s + 8, 9); c.stroke();
+    // cream + ink frame (never the exit's gold: that colour means "out")
+    c.strokeStyle = '#fff8ea'; c.lineWidth = 8;
+    rr(c, cx - s / 2 - 5, cy - s / 2 - 5, s + 12, s + 10, 10); c.stroke();
+    c.strokeStyle = INK; c.lineWidth = 2.6;
+    rr(c, cx - s / 2 - 9, cy - s / 2 - 9, s + 20, s + 18, 12); c.stroke();
   }
   c.restore();
 }
-
 function drawFigure(c, u, cx, cy, s) {
   // s = overall height scale (~64 on board). Big readable figures with faces.
   const t = TYPES[u.type];
@@ -140,7 +189,9 @@ function drawFigure(c, u, cx, cy, s) {
   c.translate(cx, cy);
   if (done) c.globalAlpha = 0.55;
   if (u.flash > 0) { c.shadowColor = '#fff'; c.shadowBlur = 18 * u.flash; }
-  // base ring
+  // cast shadow + base ring: figures stand on the tiles, not in them
+  c.fillStyle = 'rgba(62,38,16,0.42)';
+  c.beginPath(); c.ellipse(s * 0.1, s * 0.46, s * 0.42, s * 0.13, 0, 0, Math.PI * 2); c.fill();
   c.fillStyle = 'rgba(90,60,30,0.3)';
   c.beginPath(); c.ellipse(0, s * 0.42, s * 0.34, s * 0.11, 0, 0, Math.PI * 2); c.fill();
   c.strokeStyle = u.side === 'player' ? TEAL : RUST;
@@ -269,10 +320,10 @@ function drawFigure(c, u, cx, cy, s) {
 function drawUnit(c, u) {
   const cx = tileCX(u.px) + (u.lunge ? u.lx * u.lunge * 14 : 0);
   const cy = tileCY(u.py) + (u.lunge ? u.ly * u.lunge * 14 : 0) - 2;
-  const big = u.type === 'brute' ? 80 : 70;
+  const big = u.type === 'brute' ? 104 : 91; // 1.3x: faces read at 350px
   drawFigure(c, u, cx, cy, big);
   // HP bar + number
-  const bw = 46, bx = cx - bw / 2, by = cy + 30;
+  const bw = 52, bx = cx - bw / 2, by = cy + 40;
   c.fillStyle = 'rgba(46,36,24,0.75)'; rr(c, bx - 2, by - 2, bw + 4, 11, 5); c.fill();
   c.fillStyle = u.side === 'player' ? '#2fae8f' : '#d9573b';
   const frac = Math.max(0, u.hp / u.maxhp);
@@ -280,12 +331,12 @@ function drawUnit(c, u) {
   c.font = '800 11px Verdana, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
   c.fillStyle = '#fff8ea';
   c.fillText(u.hp + '', cx, by + 3.5);
-  if (u.pinned) pill(c, cx, cy - 52, 'PINNED', '#5c4a72', '#fff3d6', 11);
+  if (u.pinned && !G.banner) pill(c, cx, cy - 70, 'PINNED', '#5c4a72', '#fff3d6', 12);
   if (u.side === 'player') {
     c.font = '700 12px Verdana, sans-serif';
     c.fillStyle = 'rgba(246,234,210,0.9)';
     const w = c.measureText(u.name).width + 10;
-    const ny = u.y >= ROWS - 1 ? cy - 66 : cy + 42; // keep bottom row on the board
+    const ny = u.y >= ROWS - 1 ? cy - 88 : cy + 54; // keep bottom row on the board
     rr(c, cx - w / 2, ny, w, 16, 8); c.fill();
     c.fillStyle = INK; c.fillText(u.name, cx, ny + 8.5);
   }
@@ -318,16 +369,16 @@ function drawZones(c) {
     const inDanger = G.danger && G.danger.has(k);
     const inShadow = G.shadow && G.shadow.has(k);
     if (inDanger) {
-      c.fillStyle = 'rgba(196,48,32,0.30)';
+      c.fillStyle = 'rgba(224,32,16,0.30)';
       c.fillRect(px + 1, py + 1, TILE - 2, TILE - 2);
-      c.strokeStyle = 'rgba(150,30,20,0.5)'; c.lineWidth = 2;
+      c.strokeStyle = 'rgba(180,16,8,0.75)'; c.lineWidth = 3;
       c.beginPath();
       c.moveTo(px + 8, py + TILE - 8); c.lineTo(px + TILE - 8, py + 8);
       c.stroke();
     } else if (inShadow) {
-      c.fillStyle = 'rgba(23,150,120,0.34)';
+      c.fillStyle = 'rgba(0,196,106,0.42)';
       c.fillRect(px + 1, py + 1, TILE - 2, TILE - 2);
-      c.strokeStyle = 'rgba(15,110,90,0.65)'; c.lineWidth = 2.4;
+      c.strokeStyle = 'rgba(0,128,66,0.9)'; c.lineWidth = 3.2;
       rr(c, px + 4, py + 4, TILE - 8, TILE - 8, 8); c.stroke();
     }
     if (flipping) {
@@ -337,14 +388,14 @@ function drawZones(c) {
       if (willShadow && !inShadow) {
         // New shadow stays a whisper in the preview: the cyan safe route
         // drawn over it is the sentence, the green is only punctuation.
-        c.fillStyle = 'rgba(23,170,130,' + (0.15 + 0.09 * pulse) + ')';
+        c.fillStyle = 'rgba(0,210,120,' + (0.34 + 0.14 * pulse) + ')';
         c.fillRect(px + 1, py + 1, TILE - 2, TILE - 2);
         c.strokeStyle = 'rgba(15,122,92,0.75)'; c.lineWidth = 2.6;
         rr(c, px + 3, py + 3, TILE - 6, TILE - 6, 8); c.stroke();
       } else if (willDanger && !inDanger) {
-        c.fillStyle = 'rgba(210,50,30,' + (0.35 + 0.25 * pulse) + ')';
+        c.fillStyle = 'rgba(230,30,14,' + (0.5 + 0.22 * pulse) + ')';
         c.fillRect(px + 1, py + 1, TILE - 2, TILE - 2);
-        c.strokeStyle = '#a81f10'; c.lineWidth = 4;
+        c.strokeStyle = '#9c3a28'; c.lineWidth = 4;
         rr(c, px + 3, py + 3, TILE - 6, TILE - 6, 8); c.stroke();
       }
     }
@@ -384,7 +435,7 @@ function drawDecisionLabels(c) {
     for (const u of G.units.filter(u => u.alive && u.side === 'player')) {
       if (G.shadow && G.shadow.has(key(u.x, u.y))) {
         pill(c, tileCX(u.x), tileCY(u.y) + 66, u.name.toUpperCase() + ' SAFE IN SHADOW',
-          '#0f7a5c', '#eafff8', 13);
+          '#0b7f96', '#eaffff', 15);
       }
     }
     return;
@@ -395,14 +446,22 @@ function drawDecisionLabels(c) {
     const f = preview.forecast;
     // The label sits at the end of the cyan route: same tile, same story.
     if (f.safeRoute) {
-      pill(c, tileCX(f.safeRoute.dest.x), tileCY(f.safeRoute.dest.y) + 54,
-        f.safeRoute.name.toUpperCase() + ' CAN CROSS ✓', '#0f7a5c', '#eafff8', 14);
+      pillAvoid(c, tileCX(f.safeRoute.dest.x), tileCY(f.safeRoute.dest.y) + 54,
+        f.safeRoute.name.toUpperCase() + ' SAFE ✓', '#0b7f96', '#eaffff', 16);
     }
+    const worst = {};
     for (const hit of (f.afterHits || [])) {
+      if (!worst[hit.targetId] || hit.dmg > worst[hit.targetId].dmg) {
+        worst[hit.targetId] = hit;
+      }
+    }
+    for (const hit of Object.values(worst)) {
       const t = byId(G.units, hit.targetId);
-      if (t) pill(c, tileCX(t.x), tileCY(t.y) - 58,
-        t.name.toUpperCase() + ' EXPOSED −' + hit.dmg + (hit.kill ? ' · DOWN' : ''),
-        RUST, '#fff3d6', 14);
+      // keep the pill off the block overhead: that block is the story
+      const pxOff = blockAt(G.blocks, t.x, t.y - 1) ? -104 : 0;
+      if (t) pillAvoid(c, tileCX(t.x) + pxOff, tileCY(t.y) - 58,
+        t.name.toUpperCase() + ' −' + hit.dmg + ' HP' + (hit.kill ? ' · DOWN' : ''),
+        RUST, '#fff3d6', 17);
     }
     return;
   }
@@ -430,31 +489,73 @@ function drawShovePreview(c) {
   const sel = byId(G.units, G.selectedId);
   if (!preview || preview.kind !== 'shove' || !sel) return;
   const { out, exposed } = preview.forecast;
-  // one fat solid arrow: where the shelter goes. No squinting.
+  // Protection visibly changes hands: tiles losing cover shadow turn red
+  // with a broken shield, tiles gaining it turn cyan with a whole shield.
   {
-    const x0 = tileCX(preview.block.x), y0 = tileCY(preview.block.y) - 6;
-    const x1 = tileCX(out.end.x), y1 = tileCY(out.end.y) - 6;
-    const ang = Math.atan2(y1 - y0, x1 - x0);
-    c.strokeStyle = '#8a5a00'; c.lineWidth = 13; c.lineCap = 'round';
+    const before = G.shadow || new Set();
+    const after = preview.forecast.shadowAfter || new Set();
+    const shield = (cx, cy, fill, broken) => {
+      c.save();
+      c.beginPath();
+      c.moveTo(cx, cy - 13); c.lineTo(cx + 11, cy - 8); c.lineTo(cx + 11, cy + 2);
+      c.quadraticCurveTo(cx + 11, cy + 11, cx, cy + 15);
+      c.quadraticCurveTo(cx - 11, cy + 11, cx - 11, cy + 2);
+      c.lineTo(cx - 11, cy - 8); c.closePath();
+      c.fillStyle = fill; c.fill();
+      c.strokeStyle = 'rgba(46,36,24,0.75)'; c.lineWidth = 2; c.stroke();
+      c.strokeStyle = '#fff8ea'; c.lineWidth = 2.6; c.lineCap = 'round';
+      c.beginPath();
+      if (broken) { // crack down the middle
+        c.moveTo(cx - 2, cy - 9); c.lineTo(cx + 3, cy - 2);
+        c.lineTo(cx - 3, cy + 3); c.lineTo(cx + 2, cy + 10);
+      } else { // check mark
+        c.moveTo(cx - 5, cy + 1); c.lineTo(cx - 1, cy + 6); c.lineTo(cx + 6, cy - 5);
+      }
+      c.stroke(); c.restore();
+    };
+    for (const k of before) {
+      if (after.has(k)) continue;
+      const [x, y] = k.split(',').map(Number);
+      c.fillStyle = 'rgba(224,32,16,0.48)';
+      c.fillRect(BX + x * TILE + 2, BY + y * TILE + 2, TILE - 4, TILE - 4);
+      shield(tileCX(x), tileCY(y), 'rgba(178,58,42,0.92)', true);
+    }
+    for (const k of after) {
+      if (before.has(k)) continue;
+      const [x, y] = k.split(',').map(Number);
+      c.fillStyle = 'rgba(0,196,106,0.46)';
+      c.fillRect(BX + x * TILE + 2, BY + y * TILE + 2, TILE - 4, TILE - 4);
+      shield(tileCX(x), tileCY(y), 'rgba(11,127,150,0.94)', false);
+    }
+  }
+  // one fat gold arrow: where the shelter goes. No squinting.
+  {
+    const cx0 = tileCX(preview.block.x), cy0 = tileCY(preview.block.y) - 6;
+    const cx1 = tileCX(out.end.x), cy1 = tileCY(out.end.y) - 6;
+    const ang = Math.atan2(cy1 - cy0, cx1 - cx0);
+    const x0 = cx0 + 36 * Math.cos(ang), y0 = cy0 + 36 * Math.sin(ang);
+    const x1 = cx1 - 34 * Math.cos(ang), y1 = cy1 - 34 * Math.sin(ang);
+    c.strokeStyle = INK; c.lineWidth = 17; c.lineCap = 'round';
     c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
-    c.strokeStyle = MUSTARD; c.lineWidth = 8;
+    c.strokeStyle = '#e8b93c'; c.lineWidth = 11;
     c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
-    c.fillStyle = MUSTARD; c.strokeStyle = '#8a5a00'; c.lineWidth = 2.4;
+    c.fillStyle = '#e8b93c'; c.strokeStyle = INK; c.lineWidth = 2.6;
     c.beginPath();
     c.moveTo(x1 + 20 * Math.cos(ang), y1 + 20 * Math.sin(ang));
     c.lineTo(x1 - 12 * Math.cos(ang - 0.55), y1 - 12 * Math.sin(ang - 0.55));
     c.lineTo(x1 - 12 * Math.cos(ang + 0.55), y1 - 12 * Math.sin(ang + 0.55));
     c.closePath(); c.fill(); c.stroke();
   }
-  drawBlock(c, { x: out.end.x, y: out.end.y, px: out.end.x, py: out.end.y }, true, false);
-  c.strokeStyle = '#8a5a00'; c.lineWidth = 3; c.setLineDash([7, 5]);
+  drawBlock(c, { x: out.end.x, y: out.end.y, px: out.end.x, py: out.end.y }, true, false,
+    { x: preview.block.x - sel.x, y: preview.block.y - sel.y });
+  c.strokeStyle = INK; c.lineWidth = 3.4; c.setLineDash([7, 5]);
   rr(c, BX + out.end.x * TILE + 3, BY + out.end.y * TILE + 3, TILE - 6, TILE - 6, 9);
   c.stroke(); c.setLineDash([]);
   if (out.crush) {
     const v = byId(G.units, out.crush.targetId);
-    if (v) pill(c, tileCX(v.x) + 158, tileCY(v.y) - 66,
-      'CRUSH −' + out.crush.dmg + (out.crush.pin ? ' · PINNED' : ' · UNPINNABLE'),
-      '#a86e0e', '#fff8ea', 14);
+    if (v) pillAvoid(c, tileCX(v.x), tileCY(v.y) - 72,
+      'CRUSH −' + out.crush.dmg + (out.crush.pin ? ' · PINNED' : ''),
+      INK, '#fff3d0', 19);
   }
   if (exposed) {
     const t = byId(G.units, exposed.targetId);
@@ -535,8 +636,8 @@ function drawIntents(c) {
       }
       const mid = dashedArrow(c, ax, ay, tileCX(t.px), tileCY(t.py) - 26,
         'rgba(178,58,42,0.9)', 3.2);
-      pill(c, ex, ey - 16, '→ ' + t.name + ' −' + plan.dmg + (plan.kill ? '  KILL' : ''),
-        RUST, '#fff3d6', 13);
+      if (!forecastPlans) pillAvoid(c, ex, ey - 22, '→ ' + t.name + ' −' + plan.dmg + (plan.kill ? '  KILL' : ''),
+        RUST, '#fff3d6', 14.5);
       c.strokeStyle = 'rgba(178,58,42,0.85)'; c.lineWidth = 3;
       c.beginPath();
       c.ellipse(tileCX(t.px), tileCY(t.py) + 26, 30, 10, 0, 0, Math.PI * 2);
@@ -546,9 +647,10 @@ function drawIntents(c) {
       const b = plan.blockedBy;
       if (b) dashedArrow(c, ex, ey + 6, tileCX(b.x), tileCY(b.y) - 20,
         'rgba(110,100,85,0.85)', 2.6);
-      pill(c, ex, ey - 16, 'COVER BLOCKS SHOT', '#6e6455', '#fff3d6', 12);
+      if (!forecastPlans) pillAvoid(c, ex, ey - 16, 'COVER BLOCKS SHOT', '#6e6455', '#fff3d6', 12);
     } else {
-      pill(c, ex, ey - 16, 'ADVANCING', 'rgba(110,90,60,0.92)', '#fff3d6', 11);
+      // advancing/pinned need no pill: the forecast box says it once,
+      // and duplicate labels only compete with the numbers that matter
     }
   }
 }
@@ -596,7 +698,7 @@ function drawHighlights(c) {
       // shovable blocks glow
       for (const b of G.blocks) {
         if (dist(sel, b) !== 1) continue;
-        if (shoveOutcome(G.units, G.blocks, sel, b).legal) drawBlock(c, b, false, true);
+        if (shoveOutcome(G.units, G.blocks, sel, b).legal) drawBlock(c, b, false, true, { x: b.x - sel.x, y: b.y - sel.y });
       }
     }
     // selected ring + chevron
@@ -606,8 +708,8 @@ function drawHighlights(c) {
     const bob = Math.sin(G.time * 4) * 3;
     c.fillStyle = MUSTARD;
     c.beginPath();
-    c.moveTo(cx - 11, cy - 86 + bob); c.lineTo(cx + 11, cy - 86 + bob);
-    c.lineTo(cx, cy - 72 + bob); c.closePath(); c.fill();
+    c.moveTo(cx - 11, cy - 104 + bob); c.lineTo(cx + 11, cy - 104 + bob);
+    c.lineTo(cx, cy - 90 + bob); c.closePath(); c.fill();
     c.strokeStyle = INK; c.lineWidth = 1.6; c.stroke();
   }
   // shove preview: path, ghost block, crush callout, exposure arrow
@@ -623,8 +725,8 @@ function drawHighlights(c) {
     const e = preview.target;
     dashedArrow(c, tileCX(sel.x), tileCY(sel.y) - 30,
       tileCX(e.x), tileCY(e.y) - 26, TEAL, 3.6);
-    pill(c, tileCX(e.x), tileCY(e.y) - 58,
-      'HIT −' + preview.dmg + (preview.kill ? ' · KILL' : ''), TEAL, '#eafff8', 14);
+    pillAvoid(c, tileCX(e.x), tileCY(e.y) - 72,
+      'HIT −' + preview.dmg + (preview.kill ? ' · KILL' : ''), TEAL, '#eafff8', 16);
   }
   // hover / keyboard cursor
   const hov = inGrid(G.hover.x, G.hover.y) ? G.hover : G.cursor;
@@ -666,7 +768,7 @@ function drawStrike(c, dt) {
     c.stroke();
   }
   pill(c, x2, tileCY(s.y2) - 62,
-    s.before + ' → ' + s.after + ' / −' + s.dmg, RUST, '#fff3d6', 17);
+    s.before + ' → ' + s.after + ' / −' + s.dmg, RUST, '#fff3d6', 23);
   c.restore();
 }
 
@@ -708,11 +810,20 @@ function drawScene(c, dt) {
     c.translate((Math.random() - 0.5) * G.shake * 14, (Math.random() - 0.5) * G.shake * 10);
     G.shake = Math.max(0, G.shake - dt * 2.4);
   }
+  PILL_RECTS = [];
   drawTopBar(c);
   drawBoard(c);
   drawZones(c);
   drawHighlights(c);
-  for (const b of G.blocks) drawBlock(c, b, false, false);
+  {
+    const pv = typeof currentPreview === 'function' ? currentPreview() : null;
+    const selU = byId(G.units, G.selectedId);
+    for (const b of G.blocks) {
+      const hot = !!(pv && pv.kind === 'shove' && pv.block === b && selU);
+      drawBlock(c, b, false, hot,
+        hot ? { x: b.x - selU.x, y: b.y - selU.y } : null);
+    }
+  }
   const sorted = [...G.units].filter(u => u.alive).sort((a, b) => a.py - b.py);
   for (const u of sorted) drawUnit(c, u);
   drawIntents(c); // arrows + pills over figures so stacked raiders stay readable

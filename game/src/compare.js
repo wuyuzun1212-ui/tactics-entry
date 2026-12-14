@@ -388,7 +388,7 @@ function drawCompareBoard(c, ox, oy, tile, route, sp) {
   c.restore();
 }
 
-function drawComparePanel(c, x, y, w, title, costText, costColor, caption, route, sp, took) {
+function drawComparePanel(c, x, y, w, title, costText, costColor, caption, route, sp, took, medal) {
   c.fillStyle = '#f8efdb'; rr(c, x, y, w, 512, 18); c.fill();
   c.strokeStyle = took ? MUSTARD : '#b99a63'; c.lineWidth = took ? 4.5 : 2.4; c.stroke();
   c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -401,6 +401,7 @@ function drawComparePanel(c, x, y, w, title, costText, costColor, caption, route
   c.fillStyle = '#5d4a2e'; c.font = '700 19px Verdana, sans-serif';
   c.fillText(caption, x + w / 2, y + 124 + COMPARE_CROP.rows * tile + 26);
   if (took) pill(c, x + w / 2, y + 1, 'YOU TOOK THIS', MUSTARD, '#2e2418', 13);
+  if (medal) pill(c, x + 118, y + 1, medal, '#8a6410', '#fff8ea', 13);
 }
 
 // Returns true if the comparison was drawn (rescue win on courtyard 1).
@@ -419,7 +420,10 @@ function drawCompareResult(c) {
   c.fillStyle = '#6b5636'; c.font = 'italic 700 19px Georgia, serif';
   c.fillText('One block, two people — two honest ways out. You took ' +
     (tookPush ? 'PUSH' : 'HOLD') + ': out in ' + G.result.turns + ' turns · ' +
-    esc.map(u => u.name + ' ' + u.hp + '/' + u.maxhp + ' HP').join(' · ') + '.',
+    esc.map(u => u.name + ' ' + u.hp + '/' + u.maxhp + ' HP').join(' · ') +
+    ' · ' + (G.result.turns <= 3 ? 'Speed Medal earned' : 'Speed Medal missed') +
+    ' · ' + (esc.every(u => u.hp === u.maxhp)
+      ? 'Perfect Rescue earned.' : 'Perfect Rescue missed.'),
     W / 2, 94);
   const costOf = route => {
     const total = (sp.mara.hp - route.mara.hp) + (sp.pip.hp - route.pip.hp);
@@ -432,11 +436,13 @@ function drawCompareResult(c) {
   drawComparePanel(c, 30, 118, 596, 'PUSH · ' + push.turn + ' TURNS',
     pc.text, pc.color,
     'The shadow moves to Pip. He crosses straight through it.',
-    push, sp, tookPush);
+    push, sp, tookPush, push.turn <= 3 ? 'SPEED MEDAL ✓' : null);
   drawComparePanel(c, 654, 118, 596, 'HOLD · ' + hold.turn + ' TURNS',
     hc.text, hc.color,
     'Nobody pushes. Both hop the shadow, down the south side.',
-    hold, sp, !tookPush);
+    hold, sp, !tookPush,
+    (sp.mara.hp - hold.mara.hp) + (sp.pip.hp - hold.pip.hp) === 0
+      ? 'PERFECT RESCUE ✓' : null);
   button(c, 'result-next', W / 2 - 316, 648, 300, 50, 'NEXT ▸',
     { bg: TEAL, hot: '#1f9a8c', size: 18 });
   button(c, 'result-again', W / 2 + 16, 648, 300, 50, 'PLAY AGAIN',
