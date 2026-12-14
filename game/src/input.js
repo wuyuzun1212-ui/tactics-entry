@@ -5,7 +5,7 @@
 function moveBudget(u) {
   if (!u || !u.alive || u.side !== 'player') return 0;
   if (!u.moved) return u.move;
-  if (u.type === 'courier' && u.acted && !u.swiftUsed) return 2; // swift step
+  if (u.type === 'courier' && u.acted && !u.swiftUsed) return u.swift || 0; // swift step
   return 0;
 }
 function effectiveHover() {
@@ -57,7 +57,7 @@ function afterAction(sel) {
   refreshIntents();
   if (checkEnd()) return;
   if (sel.type === 'courier' && !sel.swiftUsed && moveBudget(sel) > 0) {
-    pushLog('Pip the Courier may still move 2 — swift step.');
+    pushLog(sel.name + ' the Courier may still move ' + moveBudget(sel) + ' — swift step.');
     return; // stay selected
   }
   selectNext();

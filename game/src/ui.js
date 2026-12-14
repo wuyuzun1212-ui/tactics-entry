@@ -119,7 +119,7 @@ function drawPanel(c) {
       ' · RNG ' + sel.range + ' · DMG ' + sel.dmg +
       ' · SHOVE ' + t.shove, ix + 90, y + 46);
     c.font = '600 13px Verdana, sans-serif';
-    wrapText(c, t.ability, ix + 90, y + 66, iw - 100, 16, 2);
+    wrapText(c, sel.ability || t.ability, ix + 90, y + 66, iw - 100, 16, 2);
   }
   y += 104;
 
@@ -185,25 +185,35 @@ function drawForecast(c, x, y, maxW) {
         '#ffd76a', 15, true);
     } else if (out.stoppedBy === 'stone') {
       line(G.exits && G.exits.length
-        ? 'It stops against the roof-wall — right where Pip needs the shadow.'
+        ? 'It stops at the channel — Pip’s shadow.'
         : 'It thuds to a stop against stone.', '#c9b995', 14);
     }
     if (exposed) {
       const t = byId(G.units, exposed.targetId);
-      line('⚠ EXPOSED: pushing it away opens the lane — ' +
-        TYPES[exposed.enemy.type].label + ' will hit ' + t.name +
-        ' for ' + exposed.dmg + (exposed.kill ? ' and KILL ' + t.name + '.' : '.'),
+      line('⚠ EXPOSED: ' + TYPES[exposed.enemy.type].label + ' hits ' + t.name +
+        ' for ' + exposed.dmg + (exposed.kill ? ' — KILL.' : ' at end of turn.'),
         '#ff9a7a', 15, true);
     } else if (preview.forecast.afterHits && preview.forecast.afterHits.length) {
       const hit = preview.forecast.afterHits[0];
       const t = byId(G.units, hit.targetId);
       line('PRICE: ' + TYPES[hit.enemy.type].label + ' hits ' + t.name +
-        ' for ' + hit.dmg + ' when you end the turn' +
-        (hit.kill ? ' — and ' + t.name + ' goes DOWN.' : '.'), '#ff9a7a', 15, true);
+        ' for ' + hit.dmg + ' at end of turn' +
+        (hit.kill ? ' — ' + t.name + ' goes DOWN.' : '.'), '#ff9a7a', 15, true);
     } else {
       line('The lane stays covered — no new shot opens up.', '#8fd8c8', 14);
     }
-    line('Click the block to shove. Shelter, or strike?', '#c9b995', 13);
+    const route = preview.forecast.safeRoute;
+    if (route) {
+      line('Cyan route: ' + route.name + ' reaches new shadow in ' + route.steps +
+        (route.steps === 1 ? ' tile.' : ' tiles.'), '#7fe3f2', 14, true);
+    } else {
+      line('Click the block to shove. Shelter, or strike?', '#c9b995', 13);
+    }
+    // The whole decision on one line, rescue courtyard only: pay a bolt
+    // for a turn, or hop the south shadow and keep everybody whole.
+    if (MAPS[G.mapIdx].decision) {
+      line('PUSH OUT 3 · MARA −4 / HOLD OUT 4 · SAFE', '#ffd76a', 15.5, true);
+    }
     return;
   }
   if (preview && preview.kind === 'attack' && sel) {

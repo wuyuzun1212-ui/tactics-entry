@@ -60,9 +60,13 @@ const MAPS = [
   {
     // The first courtyard is one question, not a skirmish: one block, two
     // people, one bolt-sentry. The block's green shadow covers Mara; Pip
-    // (4 HP — one bolt downs him) must cross to the gold gate. Shove the
-    // block east and the shadow moves to Pip's crossing — Mara takes the
-    // bolt instead. Hold, and Pip detours south a turn slower.
+    // (4 HP, hurt ankle: move 3, no swift step here — one bolt downs him)
+    // must cross to the gold gate. Shove the block east — the water channel
+    // at (7,3) stops it at (6,3) — and the shadow moves to Pip's crossing:
+    // both out in 3, Mara takes the bolt. Hold, and the pair hop shadow to
+    // shadow down the south side: both out in 4, nobody hit. The water at
+    // (5,2) keeps the block from being shoved north into a bigger shadow,
+    // and with no roof-wall east, the far bank is a bolt lane, not shelter.
     name: 'One Block, Two People', par: 3,
     objective: 'GET BOTH TO THE GOLD GATE',
     brief: 'One block. Two people. Push the cover to Pip — and the bolt finds you.',
@@ -74,8 +78,8 @@ const MAPS = [
     terrain: [
       '....#.#...',
       '....~~~...',
-      '..........',
-      '.......#..',
+      '.....~....',
+      '.......~..',
       '..........',
       '.....~....',
       '.....~....',
@@ -84,7 +88,8 @@ const MAPS = [
     exits: [[9, 4], [9, 5]],
     players: [
       ['mason', 'Mara', 5, 4],
-      ['courier', 'Pip', 1, 4, { hp: 4 }],
+      ['courier', 'Pip', 3, 4, { hp: 4, move: 3, swift: 0,
+        ability: 'Hurt ankle: move 3, no swift step here. One bolt downs him.' }],
     ],
     enemies: [
       ['sentry', 'Bolt-Sentry', 5, 0],

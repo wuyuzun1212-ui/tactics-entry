@@ -134,7 +134,8 @@ function drawBlock(c, b, ghost, hot) {
 function drawFigure(c, u, cx, cy, s) {
   // s = overall height scale (~64 on board). Big readable figures with faces.
   const t = TYPES[u.type];
-  const done = u.side === 'player' && u.acted && !(u.type === 'courier' && !u.swiftUsed);
+  const done = u.side === 'player' && u.acted &&
+    !(u.type === 'courier' && !u.swiftUsed && (u.swift || 0) > 0);
   c.save();
   c.translate(cx, cy);
   if (done) c.globalAlpha = 0.55;
@@ -334,9 +335,11 @@ function drawZones(c) {
       const willDanger = flipping.dangerAfter.has(k);
       const willShadow = flipping.shadowAfter.has(k);
       if (willShadow && !inShadow) {
-        c.fillStyle = 'rgba(23,170,130,' + (0.35 + 0.25 * pulse) + ')';
+        // New shadow stays a whisper in the preview: the cyan safe route
+        // drawn over it is the sentence, the green is only punctuation.
+        c.fillStyle = 'rgba(23,170,130,' + (0.15 + 0.09 * pulse) + ')';
         c.fillRect(px + 1, py + 1, TILE - 2, TILE - 2);
-        c.strokeStyle = '#0f7a5c'; c.lineWidth = 4;
+        c.strokeStyle = 'rgba(15,122,92,0.75)'; c.lineWidth = 2.6;
         rr(c, px + 3, py + 3, TILE - 6, TILE - 6, 8); c.stroke();
       } else if (willDanger && !inDanger) {
         c.fillStyle = 'rgba(210,50,30,' + (0.35 + 0.25 * pulse) + ')';
@@ -377,24 +380,10 @@ function drawDecisionLabels(c) {
   const preview = typeof currentPreview === 'function' ? currentPreview() : null;
   if (preview && preview.kind === 'shove') {
     const f = preview.forecast;
-    // best newly-safe crossing: reachable by a player, closest to the gate
-    let best = null;
-    for (const u of G.units.filter(u => u.alive && u.side === 'player')) {
-      const budget = typeof moveBudget === 'function' ? moveBudget(u) : u.move;
-      if (!budget) continue;
-      const reach = reachable(G.units, G.blocks, u, budget);
-      for (const t of reach.values()) {
-        const k = key(t.x, t.y);
-        if (f.shadowAfter.has(k) && !(G.shadow && G.shadow.has(k))) {
-          const gate = (G.exits && G.exits[0]) || { x: COLS - 1, y: t.y };
-          const score = Math.abs(t.x - gate.x) + Math.abs(t.y - gate.y);
-          if (!best || score < best.score) best = { x: t.x, y: t.y, who: u, score };
-        }
-      }
-    }
-    if (best) {
-      pill(c, tileCX(best.x), tileCY(best.y) + 54,
-        best.who.name.toUpperCase() + ' CAN CROSS ✓', '#0f7a5c', '#eafff8', 14);
+    // The label sits at the end of the cyan route: same tile, same story.
+    if (f.safeRoute) {
+      pill(c, tileCX(f.safeRoute.dest.x), tileCY(f.safeRoute.dest.y) + 54,
+        f.safeRoute.name.toUpperCase() + ' CAN CROSS ✓', '#0f7a5c', '#eafff8', 14);
     }
     for (const hit of (f.afterHits || [])) {
       const t = byId(G.units, hit.targetId);
@@ -460,12 +449,61 @@ function drawShovePreview(c) {
     if (t) dashedArrow(c, tileCX(from.x), tileCY(from.y) - 18,
       tileCX(t.x), tileCY(t.y) - 26, 'rgba(178,58,42,0.95)', 4);
   }
+  // The payoff, drawn on the board itself: a fat cyan dashed route from
+  // the rescued teammate's feet to the first newly-shadowed tile they can
+  // actually reach this turn. Dark casing under the dashes keeps it
+  // continuous over red lanes, green shadow and figures at thumbnail size.
+  const route = preview.forecast.safeRoute;
+  if (route && route.path.length > 1) {
+    const pts = route.path.map(p => ({ x: tileCX(p.x), y: tileCY(p.y) + 22 }));
+    const trace = () => {
+      c.beginPath();
+      pts.forEach((p, i) => { if (i === 0) c.moveTo(p.x, p.y); else c.lineTo(p.x, p.y); });
+      c.stroke();
+    };
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    c.strokeStyle = 'rgba(5,58,64,0.92)'; c.lineWidth = 12; c.setLineDash([]);
+    trace();
+    c.strokeStyle = '#0fb9cf'; c.lineWidth = 7; c.setLineDash([15, 9]);
+    trace();
+    c.setLineDash([]);
+    // waypoint studs so the eye can follow every tile of the dash
+    for (const p of pts.slice(1, -1)) {
+      c.fillStyle = '#eaffff'; c.strokeStyle = 'rgba(5,58,64,0.9)'; c.lineWidth = 2;
+      c.beginPath(); c.arc(p.x, p.y, 4.6, 0, Math.PI * 2); c.fill(); c.stroke();
+    }
+    // start ring + anchor dot at the teammate's feet
+    const s0 = pts[0];
+    c.strokeStyle = '#0fb9cf'; c.lineWidth = 4;
+    c.beginPath(); c.ellipse(s0.x, s0.y, 21, 7.5, 0, 0, Math.PI * 2); c.stroke();
+    c.fillStyle = '#0fb9cf'; c.strokeStyle = 'rgba(5,58,64,0.92)'; c.lineWidth = 2.2;
+    c.beginPath(); c.arc(s0.x, s0.y, 6, 0, Math.PI * 2); c.fill(); c.stroke();
+    // landing ring + arrowhead on the first safe tile
+    const end = pts[pts.length - 1], prevPt = pts[pts.length - 2];
+    c.fillStyle = 'rgba(15,185,207,0.28)';
+    c.beginPath(); c.ellipse(end.x, end.y, 27, 10.5, 0, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#0fb9cf'; c.lineWidth = 5;
+    c.beginPath(); c.ellipse(end.x, end.y, 27, 10.5, 0, 0, Math.PI * 2); c.stroke();
+    const ang = Math.atan2(end.y - prevPt.y, end.x - prevPt.x);
+    c.fillStyle = '#0fb9cf'; c.strokeStyle = 'rgba(5,58,64,0.92)'; c.lineWidth = 2.2;
+    c.beginPath();
+    c.moveTo(end.x + 17 * Math.cos(ang), end.y + 17 * Math.sin(ang));
+    c.lineTo(end.x - 11 * Math.cos(ang - 0.55), end.y - 11 * Math.sin(ang - 0.55));
+    c.lineTo(end.x - 11 * Math.cos(ang + 0.55), end.y - 11 * Math.sin(ang + 0.55));
+    c.closePath(); c.fill(); c.stroke();
+  }
 }
 
 function drawIntents(c) {
   if (G.phase !== 'player') return;
+  // During a shove preview the arrows show the forecast, not the current
+  // intent: who the bolt finds after the cover (and the cyan dash) moves.
+  const preview = typeof currentPreview === 'function' ? currentPreview() : null;
+  const forecastPlans = preview && preview.kind === 'shove'
+    ? preview.forecast.afterPlans : null;
   for (const e of G.units.filter(u => u.alive && u.side === 'enemy')) {
-    const plan = G.intents[e.id];
+    let plan = G.intents[e.id];
+    if (forecastPlans && forecastPlans[e.id]) plan = forecastPlans[e.id];
     if (!plan) continue;
     const ex = tileCX(e.px), ey = tileCY(e.py) - 34;
     if (plan.kind === 'hit') {

@@ -239,6 +239,7 @@ function shoveForecast(unit, block) {
     }
   }
   const after = simulateIntents(cu, cb);
+  let afterPlans = after;
   let exposed = null;
   const afterHits = [];
   for (const e of cu.filter(u => u.side === 'enemy' && u.alive)) {
@@ -255,5 +256,63 @@ function shoveForecast(unit, block) {
   // Where the red/green goes if this shove happens — the preview paints
   // the flip, so "danger moves from her to him" is visible, not just told.
   const dz = dangerZones(cu, cb);
-  return { out, exposed, afterHits, dangerAfter: dz.danger, shadowAfter: dz.shadow };
+  // The teammate this shove rescues, and the exact dash they can make:
+  // a teammate (never the shover) who can reach, within their remaining
+  // move budget on the post-shove board, a tile that only just became
+  // cover shadow and is not in any bolt lane. The route is the real BFS
+  // path to the first such landing tile — shortest dash wins, a teammate
+  // currently standing in a lane outranks one who is merely crossing, and
+  // the frailest teammate breaks ties. No reachable new shadow, no route:
+  // the preview never invents a rescue that the rules do not allow.
+  const shadowBefore = G.shadow || new Set();
+  const dangerBefore = G.danger || new Set();
+  let safeRoute = null;
+  for (const u of cu.filter(u => u.alive && u.side === 'player' && u.id !== unit.id)) {
+    const budget = typeof moveBudget === 'function' ? moveBudget(u) : (u.moved ? 0 : u.move);
+    if (!budget) continue;
+    const reach = reachable(cu, cb, u, budget);
+    for (const t of reach.values()) {
+      const k = key(t.x, t.y);
+      if (t.d === 0 || !dz.shadow.has(k) || shadowBefore.has(k) || dz.danger.has(k)) continue;
+      const gate = (G.exits && G.exits[0]) || null;
+      const cand = {
+        unitId: u.id, name: u.name, steps: t.d,
+        dest: { x: t.x, y: t.y }, path: pathTo(reach, t.x, t.y),
+        rank: [dangerBefore.has(key(u.x, u.y)) ? 0 : 1, t.d, u.hp,
+               gate ? Math.abs(t.x - gate.x) + Math.abs(t.y - gate.y) : 0],
+      };
+      const better = !safeRoute || cand.rank.some((v, i) =>
+        v !== safeRoute.rank[i] && cand.rank.slice(0, i).every((w, j) => w === safeRoute.rank[j]) &&
+        v < safeRoute.rank[i]);
+      if (better) safeRoute = cand;
+    }
+  }
+  if (safeRoute) {
+    delete safeRoute.rank;
+    // Price the shove as it will actually be played: the rescued teammate
+    // takes the cyan dash into the new shadow before the enemy phase, so
+    // the bolt lands on whoever the moved cover abandoned — not on the
+    // teammate still standing in the lane in the preview snapshot.
+    const ru = byId(cu, safeRoute.unitId);
+    if (ru) {
+      ru.x = safeRoute.dest.x; ru.y = safeRoute.dest.y;
+      if (G.exits && G.exits.some(e => e.x === ru.x && e.y === ru.y)) ru.alive = false;
+    }
+    const afterRoute = simulateIntents(cu, cb);
+    afterPlans = afterRoute;
+    exposed = null;
+    afterHits.length = 0;
+    for (const e of cu.filter(u => u.side === 'enemy' && u.alive)) {
+      const plan = afterRoute[e.id];
+      if (plan && plan.kind === 'hit') {
+        afterHits.push({ enemy: e, targetId: plan.targetId, dmg: plan.dmg, kill: plan.kill, moveTo: plan.moveTo });
+        const before = G.intents[e.id];
+        const wasHitting = before && before.kind === 'hit' && before.targetId === plan.targetId;
+        if (!wasHitting && !exposed) {
+          exposed = { enemy: e, targetId: plan.targetId, dmg: plan.dmg, kill: plan.kill, moveTo: plan.moveTo };
+        }
+      }
+    }
+  }
+  return { out, exposed, afterHits, afterPlans, dangerAfter: dz.danger, shadowAfter: dz.shadow, safeRoute };
 }

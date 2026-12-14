@@ -26,6 +26,8 @@ function makeUnit(type, name, x, y, opts) {
     id: nextId++, type, name, side: t.side, x, y,
     hp, maxhp: hp,
     move: o.move !== undefined ? o.move : t.move,
+    swift: o.swift !== undefined ? o.swift : (type === 'courier' ? 2 : 0),
+    ability: o.ability || null,
     range: o.range !== undefined ? o.range : t.range,
     dmg: o.dmg !== undefined ? o.dmg : t.dmg,
     alive: true, escaped: false, moved: false, acted: false, swiftUsed: false,
