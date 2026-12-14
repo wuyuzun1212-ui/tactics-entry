@@ -29,9 +29,13 @@ prices the whole tradeoff before you commit.
 ## How to play
 
 - **3 courtyards** (One Block, Two People → The Teal Channels → Kiln Roof),
-  unlocked in order, each settled with turns vs par and 1–3 stars. The first
-  is a rescue: get both Mara and Pip through the gold gate (anybody down
-  loses). The other two are cleared by defeating every raider.
+  unlocked in order. The first is a rescue: get both Mara and Pip through
+  the gold gate (anybody down loses). Winning it settles with a **PUSH vs
+  HOLD comparison** — the same cropped board twice, both routes solved live
+  from the real rules (push: both out in 3, Mara −4 HP; hold: both out in
+  4, no damage), with the route you actually took marked. The other two
+  courtyards are cleared by defeating every raider and settled with turns
+  vs par and 1–3 stars.
 - **4 defenders**, each with a distinct move/range/ability:
   - **Mara the Mason** — shoves blocks up to 3 tiles, crush 4 + pin.
   - **Sela the Tilethrower** — range 3, +2 damage against pinned raiders.
@@ -79,6 +83,7 @@ Source is split into one-job modules under `game/src/`:
 | `ai.js` | Enemy phase execution (recomputes the telegraphed plan), damage, win/lose settlement |
 | `render.js` | Board, tiles, water, roofs, stone blocks, figures, intent arrows, previews |
 | `ui.js` | Title bar, turn-order rail, unit card, forecast box, buttons, settlement panel |
+| `compare.js` | Courtyard-1 PUSH vs HOLD settlement: A* route solver over the real rules + same-crop comparison boards |
 | `input.js` | Mouse/keyboard, selection, move/attack/shove/wait, undo, hover preview |
 | `boot.js` | Main loop, animation easing, headless-verification handle |
 
@@ -93,4 +98,5 @@ arrows promised happens.
 `screenshots/` to `/output` (or `MAKEFUN_OUTPUT_DIR`) and writes the dossier
 via `vendor/makefun-game.ts`. Screenshots are real, unedited renders of the
 game captured headlessly during one continuous playthrough of courtyard 1:
-read the situation → preview the tradeoff → the price paid → both out.
+read the situation → preview the tradeoff → the price paid → both out
+(the PUSH vs HOLD comparison settlement).
