@@ -189,8 +189,11 @@ function drawForecast(c, x, y, maxW) {
   }
   if (preview && preview.kind === 'shove' && sel) {
     const { out, exposed } = preview.forecast;
-    line(sel.name + ' SHOVES the block ' + out.path.length +
-      (out.path.length === 1 ? ' tile' : ' tiles') + '.', '#f6ead2', 16, true);
+    line(out.path.length === 0 && out.crush
+      ? sel.name + ' SHOVES the block into the ' +
+        TYPES[byId(G.units, out.crush.targetId).type].label + '.'
+      : sel.name + ' SHOVES the block ' + out.path.length +
+        (out.path.length === 1 ? ' tile' : ' tiles') + '.', '#f6ead2', 16, true);
     if (out.crush) {
       const v = byId(G.units, out.crush.targetId);
       line('CRUSH: ' + TYPES[v.type].label + ' −' + out.crush.dmg + ' HP' +
