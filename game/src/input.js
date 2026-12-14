@@ -109,8 +109,9 @@ function doShove(sel, block) {
     applyDamage(v, out.crush.dmg, 'crushed by a shoved block');
     if (v.alive && out.crush.pin) {
       v.pinned = true; G.stats.pins++;
-      addFloat(v.x, v.y, 'PINNED', '#5c4a72', true);
     }
+    G.banner = { text: 'CRUSH −' + out.crush.dmg +
+      (out.crush.pin && v.alive ? ' · PINNED' : ''), t: 0, dur: 1.25 };
     pushLog(sel.name + ' shoves the block — CRUSH ' + TYPES[v.type].label +
       ' −' + out.crush.dmg + (out.crush.pin && v.alive ? ', pinned.' : '.'));
   } else {
@@ -139,7 +140,7 @@ function handleButton(id) {
   if (id === 'end') { runEnemyPhase(); return; }
   if (id === 'undo') { doUndo(); return; }
   if (id === 'restart' || id === 'result-again') { loadMap(G.mapIdx); return; }
-  if (id === 'result-next') { loadMap(Math.min(2, G.mapIdx + 1)); return; }
+  if (id === 'result-next') { loadMap(Math.min(MAPS.length - 1, G.mapIdx + 1)); return; }
   if (id.startsWith('map')) {
     const i = Number(id.slice(3));
     if (i + 1 <= G.unlocked) loadMap(i);
@@ -239,7 +240,7 @@ function attachInput(canvas) {
       ev.preventDefault();
       const sel = byId(G.units, G.selectedId);
       if (sel && !sel.acted && G.phase === 'player' && !G.busy) doWait(sel);
-    } else if (['1', '2', '3'].includes(k)) {
+    } else if (['1', '2', '3', '4', '5', '6'].includes(k)) {
       const i = Number(k) - 1;
       if (i + 1 <= G.unlocked) loadMap(i);
     } else if (k === 'escape') {

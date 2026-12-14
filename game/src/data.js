@@ -1,4 +1,5 @@
-// SHOVE THE SHELTER — unit tables and the three hand-designed courtyards.
+// SHOVE THE SHELTER — unit tables, three hand-designed courtyards, and
+// their three mirrored Remix courtyards (six in all).
 // Cover you can push — but pushing it away leaves you exposed.
 'use strict';
 
@@ -24,7 +25,7 @@ const TYPES = {
   warden: {
     side: 'player', label: 'Warden', hp: 14, move: 2, range: 1, dmg: 4,
     shove: 1, crush: 3, tunic: '#37547e', trim: '#1d3050', hat: 'helm',
-    ability: 'GUARD: adjacent allies take −1 damage. Spear hits for 4.',
+    ability: 'GUARD: adjacent allies take −1 damage.',
   },
   // ---- the four raider kinds ----
   raider: {
@@ -33,9 +34,9 @@ const TYPES = {
     ability: 'Melee. Runs at whoever it can reach.',
   },
   crossbow: {
-    side: 'enemy', label: 'Crossbow', hp: 5, move: 2, range: 4, dmg: 4,
+    side: 'enemy', label: 'Crossbow', hp: 5, move: 2, range: 4, dmg: 3,
     tunic: '#5c4a72', trim: '#372a47', hat: 'hood',
-    ability: 'Range 4, hits for 4 — but a stone block in the lane stops the bolt.',
+    ability: 'Range 4, hits for 3 — but a stone block in the lane stops the bolt.',
   },
   skirmisher: {
     side: 'enemy', label: 'Skirmisher', hp: 5, move: 4, range: 2, dmg: 2,
@@ -43,7 +44,7 @@ const TYPES = {
     ability: 'Fast javelins at range 2. Cover blocks the throw.',
   },
   brute: {
-    side: 'enemy', label: 'Brute', hp: 12, move: 2, range: 1, dmg: 5,
+    side: 'enemy', label: 'Brute', hp: 9, move: 2, range: 1, dmg: 5,
     tunic: '#6e2f35', trim: '#40181d', hat: 'horns',
     ability: 'Hits for 5. UNPINNABLE — crushed blocks only bruise him (half).',
   },
@@ -101,11 +102,11 @@ const MAPS = [
     terrain: [
       '..~~...#..',
       '..~~......',
-      '.#~~..B...'.replace('B', '.'),
-      '...~~.....',
+      '.#~~......',
+      '..........',
       '....~~..#.',
       '.#..~~....',
-      '....~~..#.',
+      '..........',
     ],
     blocks: [[2, 3], [6, 2], [6, 5], [1, 1]],
     players: [
@@ -114,7 +115,7 @@ const MAPS = [
     ],
     enemies: [
       ['crossbow', 'Crossbow', 8, 1], ['crossbow', 'Crossbow', 8, 5],
-      ['brute', 'Brute', 6, 3], ['raider', 'Raider', 7, 3],
+      ['raider', 'Raider', 6, 3], ['brute', 'Brute', 7, 3],
       ['skirmisher', 'Skirmisher', 9, 3],
     ],
   },
@@ -142,3 +143,31 @@ const MAPS = [
     ],
   },
 ];
+
+// ---- Remix courtyards 4–6: exact horizontal mirrors of 1–3 ----
+// Mirroring preserves every rule (movement, LOS, shove, intent), so a
+// mirrored courtyard is exactly as winnable as its original — but the
+// shelter now changes hands the other way, and memorised routes fail.
+function mirrorMap(m, name, brief, decision) {
+  const mx = x => COLS - 1 - x;
+  return {
+    name, par: m.par, objective: m.objective, brief, decision,
+    terrain: m.terrain.map(row => [...row].reverse().join('')),
+    blocks: m.blocks.map(([x, y]) => [mx(x), y]),
+    exits: m.exits ? m.exits.map(([x, y]) => [mx(x), y]) : undefined,
+    players: m.players.map(([t, n, x, y, o]) => [t, n, mx(x), y, o]),
+    enemies: m.enemies.map(([t, n, x, y, o]) => [t, n, mx(x), y, o]),
+  };
+}
+MAPS.push(
+  mirrorMap(MAPS[0], 'One Block, Two People — Remix',
+    'Remix: the same question, mirrored. Push the cover west to Pip — and the bolt finds you.',
+    [
+      'PUSH west: Pip crosses in shadow, both out in 3 — Mara takes −4.',
+      'HOLD: Mara safe now, Pip detours south — both out in 4.',
+    ]),
+  mirrorMap(MAPS[1], 'The Teal Channels — Remix',
+    'Remix: the channels run the other way. Blocks are still bridges of cover — shove one across a lane and the far bank goes blind.'),
+  mirrorMap(MAPS[2], 'Kiln Roof — Remix',
+    'Remix: the kiln roof, mirrored. Two crossbows, one brute, and every block is still load-bearing.'),
+);

@@ -49,7 +49,7 @@ function checkEnd() {
       G.phase = 'over';
       G.result = { win: true, rescue: true, turns: G.turn, standing: escaped.length,
                    hpLeft, stars: Math.max(1, Math.min(3, stars)) };
-      G.unlocked = Math.max(G.unlocked, Math.min(3, G.mapIdx + 2));
+      G.unlocked = Math.max(G.unlocked, Math.min(MAPS.length, G.mapIdx + 2));
       G.stars[G.mapIdx] = Math.max(G.stars[G.mapIdx] || 0, G.result.stars);
       writeSave(); SFX.win();
       pushLog('Both out in ' + G.turn + ' turns.');
@@ -72,7 +72,7 @@ function checkEnd() {
     stars = Math.max(1, Math.min(3, stars));
     G.phase = 'over';
     G.result = { win: true, turns: G.turn, standing, hpLeft, stars };
-    G.unlocked = Math.max(G.unlocked, Math.min(3, G.mapIdx + 2));
+    G.unlocked = Math.max(G.unlocked, Math.min(MAPS.length, G.mapIdx + 2));
     G.stars[G.mapIdx] = Math.max(G.stars[G.mapIdx] || 0, stars);
     writeSave();
     SFX.win();
@@ -93,7 +93,7 @@ function checkEnd() {
 async function runEnemyPhase() {
   if (G.phase !== 'player' || G.busy) return;
   G.phase = 'enemy'; G.busy = true; G.undo = null;
-  G.banner = { text: 'RAIDERS ACT', t: 0, dur: 1.1 };
+  G.banner = { text: 'RAIDERS ACT', t: 0, dur: 0.85 };
   await wait(650);
   for (const e of G.units.filter(u => u.side === 'enemy')) {
     if (!e.alive || G.phase === 'over') continue;
