@@ -40,7 +40,7 @@ requestAnimationFrame(frame);
 // Headless verification / screenshot posing handle. Same code paths as input.
 window.__game = {
   G, TYPES, MAPS,
-  clickTile, selectUnit, loadMap, runEnemyPhase, currentPreview,
+  clickTile, selectUnit, loadMap, runEnemyPhase, currentPreview, rescueRoutes,
   hoverTile(x, y) { G.hover = { x, y }; G.cursor = { x, y }; },
   summary() {
     return {
