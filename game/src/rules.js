@@ -193,6 +193,35 @@ function simulateIntents(units, blocks) {
 }
 function refreshIntents() {
   G.intents = G.phase === 'over' ? {} : simulateIntents(G.units, G.blocks);
+  const dz = dangerZones(G.units, G.blocks);
+  G.danger = dz.danger; G.shadow = dz.shadow;
+}
+
+// Bolt lanes, painted on the board: red = a ranged raider can hit this tile
+// next turn (from any tile it can reach); green = in range, but a stone
+// block's shadow covers it. Shoving the block moves the green — that is
+// the whole game, so the board says it without words.
+function dangerZones(units, blocks) {
+  const danger = new Set(), shadow = new Set();
+  for (const e of units.filter(u => u.alive && u.side === 'enemy' && u.range > 1)) {
+    const reach = reachable(units, blocks, e, e.pinned ? 0 : e.move);
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+      if (G.walls.has(key(x, y)) || G.water.has(key(x, y))) continue;
+      if (blockAt(blocks, x, y)) continue;
+      let hit = false;
+      for (const t of reach.values()) {
+        const d = Math.abs(t.x - x) + Math.abs(t.y - y);
+        if (d > 0 && d <= e.range && losClear(t.x, t.y, x, y, blocks)) { hit = true; break; }
+      }
+      if (hit) { danger.add(key(x, y)); continue; }
+      const d0 = Math.abs(e.x - x) + Math.abs(e.y - y);
+      if (d0 > 0 && d0 <= e.range) {
+        const b = losBlocker(e.x, e.y, x, y, blocks);
+        if (b && !b.wall) shadow.add(key(x, y));
+      }
+    }
+  }
+  return { danger, shadow };
 }
 
 // Forecast for a hypothetical shove: crush result + who gets exposed.
@@ -211,16 +240,20 @@ function shoveForecast(unit, block) {
   }
   const after = simulateIntents(cu, cb);
   let exposed = null;
+  const afterHits = [];
   for (const e of cu.filter(u => u.side === 'enemy' && u.alive)) {
     const plan = after[e.id];
     if (plan && plan.kind === 'hit') {
+      afterHits.push({ enemy: e, targetId: plan.targetId, dmg: plan.dmg, kill: plan.kill, moveTo: plan.moveTo });
       const before = G.intents[e.id];
       const wasHitting = before && before.kind === 'hit' && before.targetId === plan.targetId;
-      if (!wasHitting) {
+      if (!wasHitting && !exposed) {
         exposed = { enemy: e, targetId: plan.targetId, dmg: plan.dmg, kill: plan.kill, moveTo: plan.moveTo };
-        break;
       }
     }
   }
-  return { out, exposed };
+  // Where the red/green goes if this shove happens — the preview paints
+  // the flip, so "danger moves from her to him" is visible, not just told.
+  const dz = dangerZones(cu, cb);
+  return { out, exposed, afterHits, dangerAfter: dz.danger, shadowAfter: dz.shadow };
 }

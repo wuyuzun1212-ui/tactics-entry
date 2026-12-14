@@ -245,7 +245,7 @@ function drawFigure(c, u, cx, cy, s) {
     c.fillStyle = '#c9ced6';
     c.beginPath(); c.arc(hx + 12, hyy - 14, 10, -1.2, 1.4); c.lineTo(hx + 8, hyy - 12);
     c.closePath(); c.fill();
-  } else if (u.type === 'crossbow') {
+  } else if (u.type === 'crossbow' || u.type === 'sentry') {
     c.strokeStyle = '#4c3421'; c.lineWidth = 4;
     c.beginPath(); c.moveTo(hx - 12, hyy - 8); c.quadraticCurveTo(hx + 16, hyy - 2, hx - 12, hyy + 10); c.stroke();
     c.lineWidth = 3; c.beginPath(); c.moveTo(hx - 8, hyy + 1); c.lineTo(hx + 18, hyy + 1); c.stroke();
@@ -268,7 +268,7 @@ function drawFigure(c, u, cx, cy, s) {
 function drawUnit(c, u) {
   const cx = tileCX(u.px) + (u.lunge ? u.lx * u.lunge * 14 : 0);
   const cy = tileCY(u.py) + (u.lunge ? u.ly * u.lunge * 14 : 0) - 2;
-  const big = u.type === 'brute' ? 76 : 66;
+  const big = u.type === 'brute' ? 80 : 70;
   drawFigure(c, u, cx, cy, big);
   // HP bar + number
   const bw = 46, bx = cx - bw / 2, by = cy + 30;
@@ -304,6 +304,162 @@ function dashedArrow(c, x0, y0, x1, y1, color, width) {
   c.lineTo(x1 - 13 * Math.cos(ang + 0.45), y1 - 13 * Math.sin(ang + 0.45));
   c.closePath(); c.fill();
   return { x: mx, y: (y0 + 2 * my + y1) / 4 };
+}
+
+// Red bolt lanes + green cover shadow + gold gate. Painted under figures,
+// over tiles: the decision is a colour change, readable at thumbnail size.
+function drawZones(c) {
+  const preview = typeof currentPreview === 'function' ? currentPreview() : null;
+  const flipping = preview && preview.kind === 'shove' ? preview.forecast : null;
+  const pulse = 0.5 + 0.5 * Math.sin(G.time * 5);
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    const k = key(x, y), px = BX + x * TILE, py = BY + y * TILE;
+    const inDanger = G.danger && G.danger.has(k);
+    const inShadow = G.shadow && G.shadow.has(k);
+    if (inDanger) {
+      c.fillStyle = 'rgba(196,48,32,0.30)';
+      c.fillRect(px + 1, py + 1, TILE - 2, TILE - 2);
+      c.strokeStyle = 'rgba(150,30,20,0.5)'; c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(px + 8, py + TILE - 8); c.lineTo(px + TILE - 8, py + 8);
+      c.stroke();
+    } else if (inShadow) {
+      c.fillStyle = 'rgba(23,150,120,0.34)';
+      c.fillRect(px + 1, py + 1, TILE - 2, TILE - 2);
+      c.strokeStyle = 'rgba(15,110,90,0.65)'; c.lineWidth = 2.4;
+      rr(c, px + 4, py + 4, TILE - 8, TILE - 8, 8); c.stroke();
+    }
+    if (flipping) {
+      // preview: tiles about to flip get a hard pulsing frame in the new colour
+      const willDanger = flipping.dangerAfter.has(k);
+      const willShadow = flipping.shadowAfter.has(k);
+      if (willShadow && !inShadow) {
+        c.fillStyle = 'rgba(23,170,130,' + (0.35 + 0.25 * pulse) + ')';
+        c.fillRect(px + 1, py + 1, TILE - 2, TILE - 2);
+        c.strokeStyle = '#0f7a5c'; c.lineWidth = 4;
+        rr(c, px + 3, py + 3, TILE - 6, TILE - 6, 8); c.stroke();
+      } else if (willDanger && !inDanger) {
+        c.fillStyle = 'rgba(210,50,30,' + (0.35 + 0.25 * pulse) + ')';
+        c.fillRect(px + 1, py + 1, TILE - 2, TILE - 2);
+        c.strokeStyle = '#a81f10'; c.lineWidth = 4;
+        rr(c, px + 3, py + 3, TILE - 6, TILE - 6, 8); c.stroke();
+      }
+    }
+  }
+  // gold gate
+  for (const e of (G.exits || [])) {
+    const px = BX + e.x * TILE, py = BY + e.y * TILE;
+    c.fillStyle = '#e8b93c';
+    c.fillRect(px + 1, py + 1, TILE - 2, TILE - 2);
+    c.strokeStyle = '#8a6410'; c.lineWidth = 3.4;
+    rr(c, px + 3, py + 3, TILE - 6, TILE - 6, 8); c.stroke();
+    c.strokeStyle = '#fff3d6'; c.lineWidth = 5; c.lineCap = 'round';
+    for (const off of [-14, 2]) {
+      c.beginPath();
+      c.moveTo(px + TILE / 2 + off - 6, py + 20);
+      c.lineTo(px + TILE / 2 + off + 7, py + TILE / 2);
+      c.lineTo(px + TILE / 2 + off - 6, py + TILE - 20);
+      c.stroke();
+    }
+  }
+}
+
+function drawExitPill(c) {
+  if (!G.exits || !G.exits.length) return;
+  const e = G.exits[0];
+  pill(c, tileCX(e.x) - 30, tileCY(e.y) - TILE - 2, 'EXIT — BOTH OUT', '#a86e0e', '#fff8ea', 13);
+}
+
+// Short result labels pinned to the tiles they describe (rescue map + shove
+// preview): "SAFE IN SHADOW" / "PIP CAN CROSS ✓" / "MARA EXPOSED −4".
+function drawDecisionLabels(c) {
+  if (G.phase !== 'player') return;
+  const preview = typeof currentPreview === 'function' ? currentPreview() : null;
+  if (preview && preview.kind === 'shove') {
+    const f = preview.forecast;
+    // best newly-safe crossing: reachable by a player, closest to the gate
+    let best = null;
+    for (const u of G.units.filter(u => u.alive && u.side === 'player')) {
+      const budget = typeof moveBudget === 'function' ? moveBudget(u) : u.move;
+      if (!budget) continue;
+      const reach = reachable(G.units, G.blocks, u, budget);
+      for (const t of reach.values()) {
+        const k = key(t.x, t.y);
+        if (f.shadowAfter.has(k) && !(G.shadow && G.shadow.has(k))) {
+          const gate = (G.exits && G.exits[0]) || { x: COLS - 1, y: t.y };
+          const score = Math.abs(t.x - gate.x) + Math.abs(t.y - gate.y);
+          if (!best || score < best.score) best = { x: t.x, y: t.y, who: u, score };
+        }
+      }
+    }
+    if (best) {
+      pill(c, tileCX(best.x), tileCY(best.y) + 54,
+        best.who.name.toUpperCase() + ' CAN CROSS ✓', '#0f7a5c', '#eafff8', 14);
+    }
+    for (const hit of (f.afterHits || [])) {
+      const t = byId(G.units, hit.targetId);
+      if (t) pill(c, tileCX(t.x), tileCY(t.y) - 58,
+        t.name.toUpperCase() + ' EXPOSED −' + hit.dmg + (hit.kill ? ' · DOWN' : ''),
+        RUST, '#fff3d6', 14);
+    }
+    return;
+  }
+  if (!G.exits || !G.exits.length) return;
+  for (const u of G.units.filter(u => u.alive && u.side === 'player')) {
+    const k = key(u.x, u.y);
+    if (G.shadow && G.shadow.has(k)) {
+      pill(c, tileCX(u.x), tileCY(u.y) + 66, u.name.toUpperCase() + ' SAFE IN SHADOW',
+        '#0f7a5c', '#eafff8', 13);
+    } else if (G.danger && G.danger.has(k)) {
+      const lethal = u.hp <= 4;
+      pill(c, tileCX(u.x), tileCY(u.y) - 58,
+        u.name.toUpperCase() + (lethal ? ' — ONE BOLT = DOWN' : ' IN DANGER'),
+        RUST, '#fff3d6', 13);
+    } else if (u.hp <= 4) {
+      pill(c, tileCX(u.x), tileCY(u.y) - 58, u.name.toUpperCase() + ' · 4 HP — ONE BOLT = DOWN',
+        '#6e6455', '#fff3d6', 12);
+    }
+  }
+}
+
+// Shove preview over the figures: fat arrow, ghost block, crush/exposure.
+function drawShovePreview(c) {
+  const preview = typeof currentPreview === 'function' ? currentPreview() : null;
+  const sel = byId(G.units, G.selectedId);
+  if (!preview || preview.kind !== 'shove' || !sel) return;
+  const { out, exposed } = preview.forecast;
+  // one fat solid arrow: where the shelter goes. No squinting.
+  {
+    const x0 = tileCX(preview.block.x), y0 = tileCY(preview.block.y) - 6;
+    const x1 = tileCX(out.end.x), y1 = tileCY(out.end.y) - 6;
+    const ang = Math.atan2(y1 - y0, x1 - x0);
+    c.strokeStyle = '#8a5a00'; c.lineWidth = 13; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+    c.strokeStyle = MUSTARD; c.lineWidth = 8;
+    c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+    c.fillStyle = MUSTARD; c.strokeStyle = '#8a5a00'; c.lineWidth = 2.4;
+    c.beginPath();
+    c.moveTo(x1 + 20 * Math.cos(ang), y1 + 20 * Math.sin(ang));
+    c.lineTo(x1 - 12 * Math.cos(ang - 0.55), y1 - 12 * Math.sin(ang - 0.55));
+    c.lineTo(x1 - 12 * Math.cos(ang + 0.55), y1 - 12 * Math.sin(ang + 0.55));
+    c.closePath(); c.fill(); c.stroke();
+  }
+  drawBlock(c, { x: out.end.x, y: out.end.y, px: out.end.x, py: out.end.y }, true, false);
+  c.strokeStyle = '#8a5a00'; c.lineWidth = 3; c.setLineDash([7, 5]);
+  rr(c, BX + out.end.x * TILE + 3, BY + out.end.y * TILE + 3, TILE - 6, TILE - 6, 9);
+  c.stroke(); c.setLineDash([]);
+  if (out.crush) {
+    const v = byId(G.units, out.crush.targetId);
+    if (v) pill(c, tileCX(v.x) + 158, tileCY(v.y) - 66,
+      'CRUSH −' + out.crush.dmg + (out.crush.pin ? ' · PINNED' : ' · UNPINNABLE'),
+      '#a86e0e', '#fff8ea', 14);
+  }
+  if (exposed) {
+    const t = byId(G.units, exposed.targetId);
+    const from = exposed.moveTo || exposed.enemy;
+    if (t) dashedArrow(c, tileCX(from.x), tileCY(from.y) - 18,
+      tileCX(t.x), tileCY(t.y) - 26, 'rgba(178,58,42,0.95)', 4);
+  }
 }
 
 function drawIntents(c) {
@@ -356,9 +512,10 @@ function drawHighlights(c) {
       for (const t of reach.values()) {
         if (t.d === 0) continue;
         const px = BX + t.x * TILE, py = BY + t.y * TILE;
-        c.fillStyle = 'rgba(23,126,116,0.28)';
+        c.fillStyle = 'rgba(255,214,90,0.20)';
         rr(c, px + 5, py + 5, TILE - 10, TILE - 10, 10); c.fill();
-        c.fillStyle = 'rgba(15,90,82,0.75)';
+        c.strokeStyle = 'rgba(168,110,14,0.55)'; c.lineWidth = 1.8; c.stroke();
+        c.fillStyle = 'rgba(122,78,8,0.85)';
         c.beginPath(); c.arc(px + TILE / 2, py + TILE / 2, 4.5, 0, Math.PI * 2); c.fill();
       }
       if (preview && preview.kind === 'move') {
@@ -398,8 +555,8 @@ function drawHighlights(c) {
     const bob = Math.sin(G.time * 4) * 3;
     c.fillStyle = MUSTARD;
     c.beginPath();
-    c.moveTo(cx - 11, cy - 62 + bob); c.lineTo(cx + 11, cy - 62 + bob);
-    c.lineTo(cx, cy - 48 + bob); c.closePath(); c.fill();
+    c.moveTo(cx - 11, cy - 86 + bob); c.lineTo(cx + 11, cy - 86 + bob);
+    c.lineTo(cx, cy - 72 + bob); c.closePath(); c.fill();
     c.strokeStyle = INK; c.lineWidth = 1.6; c.stroke();
   }
   // shove preview: path, ghost block, crush callout, exposure arrow
@@ -409,21 +566,6 @@ function drawHighlights(c) {
       const px = BX + p.x * TILE, py = BY + p.y * TILE;
       c.fillStyle = 'rgba(217,165,33,0.42)';
       rr(c, px + 4, py + 4, TILE - 8, TILE - 8, 10); c.fill();
-    }
-    dashedArrow(c, tileCX(preview.block.x), tileCY(preview.block.y) - 8,
-      tileCX(out.end.x), tileCY(out.end.y) - 8, '#a86e0e', 4);
-    drawBlock(c, { x: out.end.x, y: out.end.y, px: out.end.x, py: out.end.y }, true, false);
-    if (out.crush) {
-      const v = byId(G.units, out.crush.targetId);
-      if (v) pill(c, tileCX(v.x) + 158, tileCY(v.y) - 66,
-        'CRUSH −' + out.crush.dmg + (out.crush.pin ? ' · PINNED' : ' · UNPINNABLE'),
-        '#a86e0e', '#fff8ea', 14);
-    }
-    if (exposed) {
-      const t = byId(G.units, exposed.targetId);
-      const from = exposed.moveTo || exposed.enemy;
-      if (t) dashedArrow(c, tileCX(from.x), tileCY(from.y) - 18,
-        tileCX(t.x), tileCY(t.y) - 26, 'rgba(178,58,42,0.95)', 4);
     }
   }
   if (preview && preview.kind === 'attack' && sel) {
@@ -482,11 +624,15 @@ function drawScene(c, dt) {
   }
   drawTopBar(c);
   drawBoard(c);
+  drawZones(c);
   drawHighlights(c);
   for (const b of G.blocks) drawBlock(c, b, false, false);
   const sorted = [...G.units].filter(u => u.alive).sort((a, b) => a.py - b.py);
   for (const u of sorted) drawUnit(c, u);
   drawIntents(c); // arrows + pills over figures so stacked raiders stay readable
+  drawShovePreview(c);
+  drawDecisionLabels(c);
+  drawExitPill(c);
   drawFloats(c, dt);
   c.restore();
   drawPanel(c);
