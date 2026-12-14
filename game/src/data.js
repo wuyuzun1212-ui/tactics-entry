@@ -47,31 +47,47 @@ const TYPES = {
     tunic: '#6e2f35', trim: '#40181d', hat: 'horns',
     ability: 'Hits for 5. UNPINNABLE — crushed blocks only bruise him (half).',
   },
+  sentry: {
+    side: 'enemy', label: 'Bolt-Sentry', hp: 5, move: 0, range: 7, dmg: 4,
+    tunic: '#4a2e5c', trim: '#2c1a3a', hat: 'hood',
+    ability: 'Never moves. Range 7, hits for 4 — red tiles are its bolt lanes, green tiles are cover shadow.',
+  },
 };
 
 // Terrain chars: . ceramic floor   ~ teal water channel   # terracotta roof-wall
 // Blocks and units are placed separately so the same courtyard can be read at a glance.
 const MAPS = [
   {
-    name: 'Courtyard of First Tiles', par: 4,
-    brief: 'Mara the Mason stands behind her block. The crossbow cannot see her. Shove the block north and it crushes the raider — and opens the lane.',
-    terrain: [
-      '.......~~.',
-      '.......#~.',
-      '.~....~...',
-      '..........',
-      '....~~..#.',
-      '.#....~~..',
-      '...#......',
+    // The first courtyard is one question, not a skirmish: one block, two
+    // people, one bolt-sentry. The block's green shadow covers Mara; Pip
+    // (4 HP — one bolt downs him) must cross to the gold gate. Shove the
+    // block east and the shadow moves to Pip's crossing — Mara takes the
+    // bolt instead. Hold, and Pip detours south a turn slower.
+    name: 'One Block, Two People', par: 3,
+    objective: 'GET BOTH TO THE GOLD GATE',
+    brief: 'One block. Two people. Push the cover to Pip — and the bolt finds you.',
+    decision: [
+      'PUSH east: Pip crosses in shadow, both out in 3 — Mara takes −4.',
+      'HOLD: Mara safe now, Pip detours south — both out in 4.',
+      'Red = bolt lane · green = cover shadow · gold = gate. Sentry is out of reach.',
     ],
-    blocks: [[3, 3], [6, 4], [7, 6], [5, 2]],
+    terrain: [
+      '....#.#...',
+      '....~~~...',
+      '..........',
+      '.......#..',
+      '..........',
+      '.....~....',
+      '.....~....',
+    ],
+    blocks: [[5, 3]],
+    exits: [[9, 4], [9, 5]],
     players: [
-      ['mason', 'Mara', 3, 4], ['thrower', 'Sela', 0, 4],
-      ['courier', 'Pip', 0, 5], ['warden', 'Odo', 2, 6],
+      ['mason', 'Mara', 5, 4],
+      ['courier', 'Pip', 1, 4, { hp: 4 }],
     ],
     enemies: [
-      ['crossbow', 'Crossbow', 3, 0], ['raider', 'Raider', 3, 1],
-      ['raider', 'Raider', 4, 5], ['skirmisher', 'Skirmisher', 9, 3],
+      ['sentry', 'Bolt-Sentry', 5, 0],
     ],
   },
   {

@@ -23,6 +23,34 @@ function checkEnd() {
   if (G.phase === 'over') return true;
   const enemies = G.units.filter(u => u.alive && u.side === 'enemy');
   const players = G.units.filter(u => u.alive && u.side === 'player');
+  // Rescue courtyards: everybody out the gate wins; anybody down loses,
+  // because the promise was both of them.
+  if (G.exits && G.exits.length) {
+    const escaped = G.units.filter(u => u.escaped);
+    const down = G.units.filter(u => u.side === 'player' && !u.alive && !u.escaped);
+    if (escaped.length >= G.playerTotal) {
+      const hpLeft = escaped.reduce((s, u) => s + u.hp, 0);
+      const pipSafe = escaped.every(u => u.hp === u.maxhp || u.name !== 'Pip');
+      let stars = 1 + (G.turn <= MAPS[G.mapIdx].par ? 1 : 0) + (pipSafe ? 1 : 0);
+      G.phase = 'over';
+      G.result = { win: true, rescue: true, turns: G.turn, standing: escaped.length,
+                   hpLeft, stars: Math.max(1, Math.min(3, stars)) };
+      G.unlocked = Math.max(G.unlocked, Math.min(3, G.mapIdx + 2));
+      G.stars[G.mapIdx] = Math.max(G.stars[G.mapIdx] || 0, G.result.stars);
+      writeSave(); SFX.win();
+      pushLog('Both out in ' + G.turn + ' turns.');
+      refreshIntents();
+      return true;
+    }
+    if (down.length) {
+      G.phase = 'over';
+      G.result = { win: false, rescue: true, turns: G.turn, standing: escaped.length,
+                   hpLeft: 0, stars: 0, downName: down[0].name };
+      SFX.lose(); refreshIntents();
+      return true;
+    }
+    return false;
+  }
   if (enemies.length === 0) {
     const standing = players.length;
     const hpLeft = players.reduce((s, u) => s + u.hp, 0);

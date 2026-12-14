@@ -70,6 +70,17 @@ function doMove(sel, x, y) {
   if (swift) sel.swiftUsed = true; else sel.moved = true;
   G.cursor = { x, y };
   SFX.move();
+  // Stepping onto the gold gate is leaving: safe, final, counted.
+  if (G.exits && G.exits.some(e => e.x === x && e.y === y)) {
+    sel.escaped = true; sel.alive = false; sel.acted = true;
+    G.undo = null;
+    addFloat(x, y, 'OUT!', '#a86e0e', true);
+    burst(x, y, '#d9a521', 20);
+    pushLog(sel.name + ' is through the gate — safe.');
+    refreshIntents();
+    if (!checkEnd()) selectNext();
+    return;
+  }
   pushLog(sel.name + ' moves' + (swift ? ' again (swift step).' : '. Undo is free until acting.'));
   refreshIntents();
 }

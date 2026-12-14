@@ -41,7 +41,7 @@ function drawTopBar(c) {
   c.fillStyle = TEAL; c.fillRect(32, 62, 428, 5);
   c.fillStyle = '#6b5636';
   c.font = 'italic 600 17px Georgia, serif';
-  c.fillText('Cover you can push — but pushing it away leaves you exposed.', 32, 92);
+  c.fillText('One block, two people — push the cover to him, and the bolt finds you.', 32, 92);
   // map + turn + objective, right of title
   const m = MAPS[G.mapIdx];
   const enemiesLeft = G.units.filter(u => u.alive && u.side === 'enemy').length;
@@ -51,9 +51,10 @@ function drawTopBar(c) {
   c.font = '700 16px Verdana, sans-serif'; c.fillStyle = '#6b5636';
   const phaseText = G.phase === 'player' ? 'YOUR MOVE' :
     G.phase === 'enemy' ? 'RAIDERS ACT' : 'SETTLED';
-  c.fillText('TURN ' + G.turn + '  ·  ' + phaseText +
-    '  ·  raiders left ' + enemiesLeft, 1246, 66);
-  pill(c, 1132, 90, 'OBJECTIVE: CLEAR THE COURTYARD', TEAL, '#eafff8', 12);
+  const escaped = G.units.filter(u => u.escaped).length;
+  c.fillText('TURN ' + G.turn + '  ·  ' + phaseText + '  ·  ' +
+    (m.exits ? 'out ' + escaped + ' of ' + G.playerTotal : 'raiders left ' + enemiesLeft), 1246, 66);
+  pill(c, 1132, 90, 'OBJECTIVE: ' + (m.objective || 'CLEAR THE COURTYARD'), TEAL, '#eafff8', 12);
 }
 
 function drawPanel(c) {
@@ -90,7 +91,7 @@ function drawPanel(c) {
     c.beginPath(); c.arc(cx, cy, 23, 0, Math.PI * 2); c.stroke();
     c.font = '800 10px Verdana, sans-serif'; c.textAlign = 'center';
     c.fillStyle = INK;
-    const short = { crossbow: 'Xbow', raider: 'Raider', skirmisher: 'Skirm', brute: 'Brute' };
+    const short = { crossbow: 'Xbow', raider: 'Raider', skirmisher: 'Skirm', brute: 'Brute', sentry: 'Sentry' };
     c.fillText(u.side === 'player' ? u.name : short[u.type], cx, cy + 34);
     c.fillStyle = u.side === 'player' ? TEAL : RUST;
     c.fillText(u.hp + ' HP', cx, cy + 46);
@@ -155,7 +156,7 @@ function drawPanel(c) {
   y += 40;
   c.fillStyle = '#6b5636'; c.font = '600 12.5px Verdana, sans-serif';
   c.textAlign = 'center';
-  c.fillText('3 courtyards · 4 defenders · 4 raider kinds · pushable cover', x + w / 2, y + 4);
+  c.fillText('3 courtyards · rescue, then hold · red lanes, green shadow, pushable cover', x + w / 2, y + 4);
 }
 
 function drawForecast(c, x, y, maxW) {
@@ -183,7 +184,9 @@ function drawForecast(c, x, y, maxW) {
         (out.crush.pin ? ' and PINNED (no move next turn).' : ' — too big to pin.'),
         '#ffd76a', 15, true);
     } else if (out.stoppedBy === 'stone') {
-      line('It thuds to a stop against stone.', '#c9b995', 14);
+      line(G.exits && G.exits.length
+        ? 'It stops against the roof-wall — right where Pip needs the shadow.'
+        : 'It thuds to a stop against stone.', '#c9b995', 14);
     }
     if (exposed) {
       const t = byId(G.units, exposed.targetId);
@@ -191,6 +194,12 @@ function drawForecast(c, x, y, maxW) {
         TYPES[exposed.enemy.type].label + ' will hit ' + t.name +
         ' for ' + exposed.dmg + (exposed.kill ? ' and KILL ' + t.name + '.' : '.'),
         '#ff9a7a', 15, true);
+    } else if (preview.forecast.afterHits && preview.forecast.afterHits.length) {
+      const hit = preview.forecast.afterHits[0];
+      const t = byId(G.units, hit.targetId);
+      line('PRICE: ' + TYPES[hit.enemy.type].label + ' hits ' + t.name +
+        ' for ' + hit.dmg + ' when you end the turn' +
+        (hit.kill ? ' — and ' + t.name + ' goes DOWN.' : '.'), '#ff9a7a', 15, true);
     } else {
       line('The lane stays covered — no new shot opens up.', '#8fd8c8', 14);
     }
@@ -209,9 +218,28 @@ function drawForecast(c, x, y, maxW) {
     return;
   }
   if (preview && preview.kind === 'move' && sel) {
-    line('Move ' + sel.name + ' here (' + (preview.path.length - 1) +
-      ' tiles). Still able to attack or shove after.', '#f6ead2', 15);
-    line('Undo is free until ' + sel.name + ' acts.', '#c9b995', 13);
+    const dest = preview.path[preview.path.length - 1];
+    const toGate = G.exits && G.exits.some(e => e.x === dest.x && e.y === dest.y);
+    if (toGate) {
+      line(sel.name + ' through the gold gate — safe for good.', '#ffd76a', 16, true);
+      const other = G.units.find(u => u.alive && u.side === 'player' && u.id !== sel.id);
+      if (other) {
+        line(other.name + ' still has to cross. Green shadow or red lane — ' +
+          'the block decides.', '#f6ead2', 14);
+      }
+      line('Both out wins. Anybody down loses.', '#c9b995', 13);
+    } else {
+      line('Move ' + sel.name + ' here (' + (preview.path.length - 1) +
+        ' tiles). Still able to attack or shove after.', '#f6ead2', 15);
+      line('Undo is free until ' + sel.name + ' acts.', '#c9b995', 13);
+    }
+    return;
+  }
+  // rescue courtyard, nothing hovered: price both honest solutions
+  const mapDef = MAPS[G.mapIdx];
+  if (mapDef.decision && G.turn === 1 && !G.stats.shoves) {
+    mapDef.decision.forEach((s, i) =>
+      line(s, i === 0 ? '#ffd76a' : i === 1 ? '#8fd8c8' : '#c9b995', 14, i < 2));
     return;
   }
   // default: every raider's promised move, one line each
@@ -233,7 +261,7 @@ function drawForecast(c, x, y, maxW) {
     }
   }
   if (foes.length <= 4) {
-    line('Teal = move · red brackets = attack · glowing block = shove it.',
+    line('Gold dots = move · red tiles = bolt lanes · green = cover shadow.',
       '#8a7a5c', 12.5);
   }
 }
@@ -267,21 +295,34 @@ function drawBanner(c) {
 function drawResult(c) {
   const r = G.result;
   if (!r) return;
-  c.fillStyle = 'rgba(46,36,24,0.45)';
+  c.fillStyle = 'rgba(46,36,24,0.32)';
   c.fillRect(0, 0, W, H);
-  const x = 300, y = 150, w = 680, h = 420;
+  const x = 786, y = 150, w = 464, h = 420; // over the side panel: board stays visible
   c.fillStyle = '#f8efdb'; rr(c, x, y, w, h, 18); c.fill();
   c.strokeStyle = r.win ? TEAL : RUST; c.lineWidth = 4; c.stroke();
   c.textAlign = 'center'; c.textBaseline = 'middle';
   c.fillStyle = r.win ? TEAL : RUST;
-  c.font = '900 54px Georgia, serif';
-  c.fillText(r.win ? 'COURTYARD CLEARED' : 'THE COURTYARD FALLS', x + w / 2, y + 62);
+  c.font = '900 46px Georgia, serif';
+  c.fillText(r.rescue
+    ? (r.win ? 'BOTH OUT ✓' : (r.downName || 'Someone') + ' IS DOWN')
+    : (r.win ? 'COURTYARD CLEARED' : 'THE COURTYARD FALLS'), x + w / 2, y + 62);
   if (r.win) {
-    c.font = '64px Verdana, sans-serif'; c.fillStyle = MUSTARD;
+    c.font = '54px Verdana, sans-serif'; c.fillStyle = MUSTARD;
     c.fillText('★★★'.slice(0, r.stars) + '☆☆☆'.slice(0, 3 - r.stars), x + w / 2, y + 132);
   }
-  c.fillStyle = INK; c.font = '700 20px Verdana, sans-serif';
-  const lines = r.win ? [
+  c.fillStyle = INK; c.font = '700 19px Verdana, sans-serif';
+  const esc = G.units.filter(u => u.escaped);
+  const lines = r.rescue ? (r.win ? [
+    'Both through the gold gate in ' + r.turns + ' turns (par ' + MAPS[G.mapIdx].par + ')',
+    esc.map(u => u.name + ' ' + u.hp + '/' + u.maxhp + ' HP').join(' · ') +
+      ' · ' + G.stats.shoves + (G.stats.shoves === 1 ? ' shove' : ' shoves'),
+    'The shadow moved. Mara paid for Pip’s crossing.',
+    'Hold instead: both out in 4.',
+  ] : [
+    (r.downName || 'Someone') + ' went down on turn ' + r.turns + '. The promise was both.',
+    'Red tiles are bolt lanes. Green tiles are where the block’s shadow falls.',
+    'Push the cover to whoever has to cross.',
+  ]) : r.win ? [
     MAPS[G.mapIdx].name + ' settled in ' + r.turns + ' turns (par ' + MAPS[G.mapIdx].par + ')',
     r.standing + ' of 4 defenders standing · ' + r.hpLeft + ' HP left in the squad',
     G.stats.shoves + (G.stats.shoves === 1 ? ' block' : ' blocks') + ' shoved · ' +
@@ -296,13 +337,20 @@ function drawResult(c) {
     G.stats.shoves + (G.stats.shoves === 1 ? ' block' : ' blocks') + ' shoved · ' +
       G.stats.crushes + (G.stats.crushes === 1 ? ' crush' : ' crushes'),
   ];
-  lines.forEach((s, i) => c.fillText(s, x + w / 2, y + 196 + i * 36));
+  lines.forEach((s, i) => {
+    let size = 19;
+    c.font = '700 ' + size + 'px Verdana, sans-serif';
+    while (c.measureText(s).width > w - 36 && size > 13) {
+      size -= 1; c.font = '700 ' + size + 'px Verdana, sans-serif';
+    }
+    c.fillText(s, x + w / 2, y + 188 + i * 34);
+  });
   const by = y + h - 84;
   if (r.win && G.mapIdx < 2) {
-    button(c, 'result-next', x + 60, by, 260, 54, 'NEXT COURTYARD ▸',
+    button(c, 'result-next', x + 24, by, 202, 54, 'NEXT ▸',
       { bg: TEAL, hot: '#1f9a8c', size: 17 });
-    button(c, 'result-again', x + w - 320, by, 260, 54, 'PLAY AGAIN',
-      { bg: '#6e6455', hot: '#857a68', size: 17 });
+    button(c, 'result-again', x + w - 226, by, 202, 54, 'PLAY AGAIN',
+      { bg: '#6e6455', hot: '#857a68', size: 16 });
   } else {
     button(c, 'result-again', x + w / 2 - 150, by, 300, 54,
       r.win ? 'PLAY AGAIN' : 'TRY AGAIN', { size: 18 });

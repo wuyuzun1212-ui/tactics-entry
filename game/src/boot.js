@@ -48,7 +48,7 @@ window.__game = {
       selected: (byId(G.units, G.selectedId) || {}).name || null,
       units: G.units.map(u => ({
         name: u.name, type: u.type, side: u.side, x: u.x, y: u.y,
-        hp: u.hp, alive: u.alive, acted: u.acted, moved: u.moved, pinned: u.pinned,
+        hp: u.hp, alive: u.alive, escaped: u.escaped, acted: u.acted, moved: u.moved, pinned: u.pinned,
       })),
       blocks: G.blocks.map(b => ({ x: b.x, y: b.y })),
       intents: Object.fromEntries(Object.entries(G.intents).map(([id, p]) => {

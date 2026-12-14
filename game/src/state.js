@@ -18,12 +18,17 @@ const byId = (units, id) => units.find(u => u.id === id) || null;
 const dist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
 let nextId = 1;
-function makeUnit(type, name, x, y) {
+function makeUnit(type, name, x, y, opts) {
   const t = TYPES[type];
+  const o = opts || {};
+  const hp = o.hp !== undefined ? o.hp : t.hp;
   return {
     id: nextId++, type, name, side: t.side, x, y,
-    hp: t.hp, maxhp: t.hp, move: t.move, range: t.range, dmg: t.dmg,
-    alive: true, moved: false, acted: false, swiftUsed: false,
+    hp, maxhp: hp,
+    move: o.move !== undefined ? o.move : t.move,
+    range: o.range !== undefined ? o.range : t.range,
+    dmg: o.dmg !== undefined ? o.dmg : t.dmg,
+    alive: true, escaped: false, moved: false, acted: false, swiftUsed: false,
     pinned: false, px: x, py: y, flash: 0, lunge: 0, lx: 0, ly: 0,
   };
 }
@@ -39,16 +44,18 @@ function loadMap(idx) {
     });
   });
   G.blocks = m.blocks.map(([x, y]) => ({ x, y, px: x, py: y }));
+  G.exits = (m.exits || []).map(([x, y]) => ({ x, y }));
+  G.playerTotal = m.players.length;
   nextId = 1;
   G.units = [
-    ...m.players.map(([t, n, x, y]) => makeUnit(t, n, x, y)),
-    ...m.enemies.map(([t, n, x, y]) => makeUnit(t, n, x, y)),
+    ...m.players.map(([t, n, x, y, o]) => makeUnit(t, n, x, y, o)),
+    ...m.enemies.map(([t, n, x, y, o]) => makeUnit(t, n, x, y, o)),
   ];
   G.selectedId = G.units[0].id;
   G.cursor = { x: G.units[0].x, y: G.units[0].y };
   G.undo = null; G.floats = []; G.particles = []; G.busy = false;
   G.stats = { shoves: 0, crushes: 0, pins: 0 };
-  G.log = [m.name + ' — clear the courtyard. Enemy intent is always shown.'];
+  G.log = [m.brief || (m.name + ' — clear the courtyard. Enemy intent is always shown.')];
   refreshIntents();
 }
 
