@@ -8,13 +8,15 @@
 
 A turn-based tactics game in a sun-bleached ceramic courtyard. The first
 courtyard is a single question, not a skirmish: Mara stands in the green
-shadow of the only stone block, Pip (4 HP — one bolt downs him) has to cross
-the red bolt lanes to the gold gate, and the bolt-sentry is out of reach.
-Shove the block east and the shadow moves to Pip's crossing — both out in
-3 turns, but Mara takes the bolt. Hold, and Pip detours south: both out in
-4, Mara safe this turn. Red tiles are bolt lanes, green tiles are cover
-shadow, and the shove preview paints the flip before you commit: who can
-cross, who gets exposed, exactly what it costs.
+shadow of the only stone block, Pip (4 HP, hurt ankle — move 3 here, no
+swift step; one bolt downs him) has to cross the red bolt lanes to the gold
+gate, and the bolt-sentry is out of reach. Shove the block east — the water
+channel stops it where Pip needs the shadow — and both are out in 3 turns,
+but Mara takes the bolt (−4). Hold, and the pair hop shadow to shadow down
+the south side: both out in 4, nobody hit. Red tiles are bolt lanes, green tiles are cover
+shadow, and the shove preview paints the flip before you commit: a cyan
+dashed route from the rescued teammate's feet to the first newly-shadowed
+tile they can reach, who gets exposed, and exactly what it costs.
 
 After the rescue, two hold-the-courtyard battles open up: four defenders,
 four raider kinds, and every block is load-bearing. A block between you and
@@ -33,7 +35,8 @@ prices the whole tradeoff before you commit.
 - **4 defenders**, each with a distinct move/range/ability:
   - **Mara the Mason** — shoves blocks up to 3 tiles, crush 4 + pin.
   - **Sela the Tilethrower** — range 3, +2 damage against pinned raiders.
-  - **Pip the Courier** — move 5, and may move 2 more after acting.
+  - **Pip the Courier** — move 5, and may move 2 more after acting
+    (courtyard 1 only: hurt ankle, move 3, no swift step).
   - **Odo the Warden** — spear for 4; adjacent allies take −1 damage (guard).
 - **5 raider kinds**: Bolt-Sentry (never moves, range 7 — its red lanes and
   green cover-shadow are painted on the board), Raider (melee), Crossbow
